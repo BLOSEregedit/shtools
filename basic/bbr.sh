@@ -45,10 +45,17 @@ done
 major=${VERSION_ID%%.*}
 [[ $major =~ ^[0-9]+$ ]] || fail '无法识别系统主版本。'
 case "$ID" in
-    debian) (( major >= 13 )) || fail '需要 Debian 13 或更新版本。' ;;
-    ubuntu) (( major >= 24 )) || fail '需要 Ubuntu 24 或更新版本。' ;;
+    debian)
+        (( major >= 13 )) || fail '需要 Debian 13 或更新版本。'
+        codename=${VERSION_CODENAME:-}
+        ;;
+    ubuntu)
+        (( major >= 24 )) || fail '需要 Ubuntu 24 或更新版本。'
+        codename=${UBUNTU_CODENAME:-${VERSION_CODENAME:-}}
+        ;;
     *) fail '仅支持 Debian 和 Ubuntu。' ;;
 esac
+[[ $codename =~ ^[a-z]+$ ]] || fail '缺少有效发行版代号。'
 [[ $EUID -eq 0 ]] || fail '请使用 root 或 sudo bash 执行。'
 [[ -d /run/systemd/system ]] || fail '需要运行 systemd 的服务器。'
 command -v apt-get >/dev/null || fail '未找到 APT。'
@@ -103,8 +110,8 @@ scratch=$(mktemp -d)
 trap 'rm -rf -- "$scratch"' EXIT
 source_file=/etc/apt/sources.list.d/xanmod-release.list
 key_file=/etc/apt/keyrings/xanmod-archive-keyring.gpg
-printf 'deb [arch=amd64 signed-by=%s] https://deb.xanmod.org releases main\n' \
-    "$key_file" > "$scratch/xanmod-release.list"
+printf 'deb [arch=amd64 signed-by=%s] https://deb.xanmod.org %s main\n' \
+    "$key_file" "$codename" > "$scratch/xanmod-release.list"
 if [[ -e $source_file ]]; then
     cmp -s "$scratch/xanmod-release.list" "$source_file" || fail "已有不同的 $source_file，请人工核对后再执行。"
 fi
@@ -133,14 +140,14 @@ if ! curl --proto '=https' --proto-redir '=https' -fsSL --retry 2 --connect-time
         || fail '下载 XanMod GPG 密钥失败（主地址和备用地址均不可用）。'
 fi
 gpg --batch --yes --dearmor -o "$scratch/xanmod.gpg" "$scratch/xanmod.asc"
-install -d -m 0755 /etc/apt/keyrings /etc/apt/sources.list.d
-install -m 0644 "$scratch/xanmod.gpg" "$key_file"
-install -m 0644 "$scratch/xanmod-release.list" "$source_file"
+chmod 0644 "$scratch/xanmod.gpg"
 
 printf '02 从隔离官方索引核验 %s 候选包并下载。\n' "$package"
 chmod 0755 "$scratch"
 install -d -m 0755 "$scratch/lists"
-official_options=(-o "Dir::Etc::sourcelist=$source_file" -o Dir::Etc::sourceparts=-
+printf 'deb [arch=amd64 signed-by=%s] https://deb.xanmod.org %s main\n' \
+    "$scratch/xanmod.gpg" "$codename" > "$scratch/xanmod-probe.list"
+official_options=(-o "Dir::Etc::sourcelist=$scratch/xanmod-probe.list" -o Dir::Etc::sourceparts=-
     -o "Dir::State::lists=$scratch/lists" -o Dir::State::status=/dev/null
     -o Dir::Etc::preferences=/dev/null -o Dir::Etc::preferencesparts=-)
 apt-get "${apt_options[@]}" "${official_options[@]}" -o APT::Update::Error-Mode=any update
@@ -158,7 +165,10 @@ printf '  %s：%s\n' "$package" "$candidate"
 archives=("$scratch"/*.deb)
 [[ ${#archives[@]} -eq 1 && -f ${archives[0]} ]] || fail "未取得官方安装包：$package"
 
-printf '03 安装 %s。\n' "$package"
+printf '03 写入官方源并安装 %s。\n' "$package"
+install -d -m 0755 /etc/apt/keyrings /etc/apt/sources.list.d
+install -m 0644 "$scratch/xanmod.gpg" "$key_file"
+install -m 0644 "$scratch/xanmod-release.list" "$source_file"
 apt-get "${apt_options[@]}" -o APT::Update::Error-Mode=any update
 apt-get "${apt_options[@]}" --no-remove -y install "${archives[@]}"
 [[ $(dpkg-query -W -f='${Version}' "$package" 2>/dev/null || true) == "$candidate" ]] \

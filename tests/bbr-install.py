@@ -143,18 +143,18 @@ def prepare(root, scenario):
         f'processor\t: 0\nmodel name\t: Mock CPU\nflags\t\t: {cpu_flags_for(scenario)}\n'
     )
 
-    distro, version = 'debian', '13'
+    distro, version, codename = 'debian', '13', 'trixie'
     if scenario.startswith('ubuntu') or scenario == 'old-ubuntu':
-        distro, version = 'ubuntu', '24.04'
+        distro, version, codename = 'ubuntu', '24.04', 'noble'
     if scenario == 'ubuntu26':
-        version = '26.04'
+        version, codename = '26.04', 'resolute'
     if scenario == 'old-debian':
-        version = '12'
+        version, codename = '12', 'bookworm'
     if scenario == 'old-ubuntu':
-        version = '22.04'
+        version, codename = '22.04', 'jammy'
     if scenario == 'other-os':
-        distro = 'fedora'
-    (root / 'etc/os-release').write_text(f'ID={distro}\nVERSION_ID={version}\nPRETTY_NAME="Mock {distro} {version}"\n')
+        distro, codename = 'fedora', 'rawhide'
+    (root / 'etc/os-release').write_text(f'ID={distro}\nVERSION_ID={version}\nVERSION_CODENAME={codename}\nPRETTY_NAME="Mock {distro} {version}"\n')
 
     if scenario != 'no-systemd':
         (root / 'run/systemd/system').mkdir(parents=True)
@@ -163,7 +163,7 @@ def prepare(root, scenario):
     if scenario == 'repeat':
         key_path = root / 'etc/apt/keyrings/xanmod-archive-keyring.gpg'
         (root / 'etc/apt/sources.list.d/xanmod-release.list').write_text(
-            f'deb [arch=amd64 signed-by={key_path}] https://deb.xanmod.org releases main\n'
+            f'deb [arch=amd64 signed-by={key_path}] https://deb.xanmod.org {codename} main\n'
         )
     if scenario == 'duplicate-source':
         (root / 'etc/apt/sources.list.d/other.list').write_text('deb https://deb.xanmod.org releases main\n')
@@ -245,7 +245,8 @@ def main():
                         'lts': 'linux-xanmod-lts-x64v3',
                     }.get(scenario, 'linux-xanmod-x64v3')
                     source_cfg = (root / 'etc/apt/sources.list.d/xanmod-release.list').read_text()
-                    assert 'arch=amd64' in source_cfg and 'https://deb.xanmod.org releases main' in source_cfg, source_cfg
+                    expected_suite = 'resolute' if scenario == 'ubuntu26' else ('noble' if scenario == 'ubuntu24' else 'trixie')
+                    assert 'arch=amd64' in source_cfg and f'https://deb.xanmod.org {expected_suite} main' in source_cfg, source_cfg
                     assert any(c[0] == 'apt-cache' and c[-1] == expected_pkg for c in calls), (expected_pkg, calls)
                     assert (root / 'etc/sysctl.d/99-shtools-bbr.conf').read_text() == (
                         'net.core.default_qdisc=fq_pie\nnet.ipv4.tcp_congestion_control=bbr\n'
