@@ -128,8 +128,13 @@ printf '01 目标版本：MongoDB %s；系统：%s；架构：%s。安装依赖�
     "$MONGO_MAJOR" "${PRETTY_NAME:-$ID}" "$arch"
 apt-get "${apt_options[@]}" -o APT::Update::Error-Mode=any update
 apt-get "${apt_options[@]}" --no-remove -y install ca-certificates curl gnupg
+if [[ $MONGO_MAJOR == 9.0 ]]; then
+    key_url='https://pgp.mongodb.com/server-9.asc'
+else
+    key_url="https://pgp.mongodb.com/server-${MONGO_MAJOR}.asc"
+fi
 curl --proto '=https' --proto-redir '=https' -fsSL --retry 3 --connect-timeout 20 --max-time 180 \
-    "https://www.mongodb.org/static/pgp/server-${MONGO_MAJOR}.asc" -o "$scratch/mongodb.asc"
+    "$key_url" -o "$scratch/mongodb.asc"
 gpg --batch --yes --dearmor -o "$scratch/mongodb.gpg" "$scratch/mongodb.asc"
 chmod 0644 "$scratch/mongodb.gpg"
 
