@@ -148,9 +148,10 @@ install -m 0644 "$scratch/pgdg.sources" "$source_file"
 
 printf '02 核验官方签名索引并选取 PostgreSQL %s 稳定包。\n' "$PG_MAJOR"
 chmod 0755 "$scratch"
-install -d -m 0755 "$scratch/lists"
-# 排除本机已安装版本和其他软件源，确保候选来自官方仓库。
-official_options=(-o "Dir::Etc::sourcelist=$source_file" -o Dir::Etc::sourceparts=-
+install -d -m 0755 "$scratch/lists" "$scratch/sources.list.d"
+install -m 0644 "$source_file" "$scratch/sources.list.d/pgdg.sources"
+# 排除本机已安装版本和其他软件源，确保候选来自官方仓库（DEB822 .sources 通过 sourceparts 目录加载）。
+official_options=(-o Dir::Etc::sourcelist=/dev/null -o "Dir::Etc::sourceparts=$scratch/sources.list.d"
     -o "Dir::State::lists=$scratch/lists" -o Dir::State::status=/dev/null)
 apt-get "${apt_options[@]}" "${official_options[@]}" -o APT::Update::Error-Mode=any update
 select_candidate() {

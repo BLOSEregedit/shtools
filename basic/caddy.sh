@@ -72,7 +72,7 @@ printf '03 安装官方稳定版本：%s\n' "$candidate"
 )
 packages=("$scratch"/caddy_*.deb)
 [[ ${#packages[@]} -eq 1 && -f ${packages[0]} ]] || fail '未取得唯一的 Caddy 安装包。'
-apt-get "${apt_options[@]}" -y install "${packages[0]}"
+apt-get "${apt_options[@]}" --no-remove -y install "${packages[0]}"
 
 printf '04 验证安装与服务。\n'
 [[ $(dpkg-query -W -f='${Version}' caddy) == "$candidate" ]] || fail '安装版本与官方候选版本不一致。'

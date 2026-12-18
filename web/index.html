@@ -726,16 +726,6 @@
       white-space: nowrap;
     }
 
-    .site-edit {
-      font-size: var(--text-sm);
-      color: var(--accent-ink);
-      padding: 2px 6px;
-      border-radius: 6px;
-      flex-shrink: 0;
-    }
-
-    .site-edit:hover { background: var(--accent-soft); }
-
     .third-rows {
       display: flex;
       flex-direction: column;
@@ -941,7 +931,7 @@
     <div class="stage-head">
       <div>
         <h1 class="stage-title">一键部署</h1>
-        <p class="stage-note">全部走官方源最新稳定版；重复执行时自动比对当前版本，低于最新则更新，已是最新则跳过。</p>
+        <p class="stage-note">全部走官方源最新稳定版；支持重复执行，低于最新自动更新，不自动降级。</p>
       </div>
     </div>
 
@@ -998,6 +988,11 @@
         <section>
           <h2 class="section-label">运维平台</h2>
           <div class="site-grid" id="site-grid"></div>
+        </section>
+
+        <section>
+          <h2 class="section-label">网络与 IP 在线工具</h2>
+          <div class="site-grid" id="online-grid"></div>
         </section>
 
         <section>
@@ -1093,7 +1088,7 @@
           {
             id: 'pg', name: 'PostgreSQL', script: 'pg.sh', order: 40,
             versions: [{ value: '19', label: '19' }, { value: '18', label: '18' }, { value: '17', label: '17' }],
-            defaultVersion: '19', alwaysPassVersion: true
+            defaultVersion: '19'
           },
           { id: 'redis', name: 'Redis', script: 'redis.sh', order: 50 },
           { id: 'docker', name: 'Docker + Compose', script: 'docker.sh', order: 20 },
@@ -1156,6 +1151,11 @@
       { id: 'one', name: 'ONE', url: 'https://one.stormzhang.ai' }
     ];
 
+    const ONLINE_TOOLS = [
+      { name: 'MeowVPS 工具站', sub: 'IP 质量查询 · 路由规划 · 在线检测', url: 'https://meowvps.com/tools/ip-check/' },
+      { name: 'ITDOG 网络测速', sub: '全国三网 Ping · HTTP · DNS · 路由追踪', url: 'https://www.itdog.cn' }
+    ];
+
     const OFFICIAL_DOWNLOADS = [
       { name: 'Go 官方下载', url: 'https://go.dev/dl/' },
       { name: 'Python 官方下载', url: 'https://www.python.org/downloads/' }
@@ -1196,6 +1196,7 @@
     const viewDeploy = document.getElementById('view-deploy');
     const viewHub = document.getElementById('view-hub');
     const siteGrid = document.getElementById('site-grid');
+    const onlineGrid = document.getElementById('online-grid');
     const downloadGrid = document.getElementById('download-grid');
     const thirdList = document.getElementById('third-list');
     const toastEl = document.getElementById('toast');
@@ -1256,23 +1257,6 @@
 
     const escapeHtml = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
-    function loadSites() {
-      try {
-        const saved = JSON.parse(localStorage.getItem('shtools_sites') || '{}');
-        return DEFAULT_SITES.map((s) => ({ ...s, url: saved[s.id] || s.url }));
-      } catch {
-        return DEFAULT_SITES;
-      }
-    }
-
-    function saveSiteUrl(id, url) {
-      try {
-        const saved = JSON.parse(localStorage.getItem('shtools_sites') || '{}');
-        saved[id] = url;
-        localStorage.setItem('shtools_sites', JSON.stringify(saved));
-      } catch {}
-    }
-
     function getOrderedItems() {
       return Array.from(state.selected)
         .map((id) => ITEM_MAP[id])
@@ -1290,16 +1274,17 @@
         return item.argBuilder(state.versions[item.id] || item.defaultVersion);
       }
       if (item.versions) {
-        const ver = state.versions[item.id] || item.defaultVersion;
-        if (item.alwaysPassVersion || ver !== item.defaultVersion) return [ver];
+        return [state.versions[item.id] || item.defaultVersion];
       }
       return [];
     }
 
-    function buildCommandText() {
+    function buildCommandText(mode) {
       const items = getOrderedItems();
       if (!items.length) return '';
+      const fmt = mode || state.format;
       const sudo = state.privilege === 'sudo' ? 'sudo ' : '';
+      const postHooks = [];
       const steps = items.map((item) => {
         const url = `${REPO_RAW}/${item.script}`;
         const args = getItemArgs(item);
@@ -1307,25 +1292,38 @@
         const localFile = `"$d/${item.script}"`;
         const fetchCmd = state.downloader === 'curl'
           ? `curl --proto =https --proto-redir =https -fsSL ${url} -o ${localFile}`
-          : `wget --https-only -qO ${localFile} ${url}`;
+          : `wget --https-only -nv -O ${localFile} ${url}`;
         const runCmd = `${sudo}bash ${localFile}${argStr}`;
-        const extra = item.postHook ? ` && ${item.postHook}` : '';
-        return { item, fetchCmd, runCmd, extra };
+        if (item.postHook && !postHooks.includes(item.postHook)) postHooks.push(item.postHook);
+        return { item, fetchCmd, runCmd };
       });
+      const outerSuffix = postHooks.length ? ` && ${postHooks.join(' && ')}` : '';
 
-      if (state.format === 'oneliner') {
-        const body = steps.map((s) => `${s.fetchCmd} && ${s.runCmd}${s.extra}`).join(' && ');
-        return `bash -c 'set -e; d=$(mktemp -d); trap "rm -rf -- \\"$d\\"" EXIT; ${body}'`;
+      if (fmt === 'oneliner') {
+        const body = steps.map((s) => `${s.fetchCmd} && ${s.runCmd}`).join(' && ');
+        return `bash -c 'set -e; d=$(mktemp -d); trap "rm -rf -- \\"$d\\"" EXIT; ${body}'${outerSuffix}`;
       }
 
-      const lines = ['#!/usr/bin/env bash', 'set -euo pipefail', 'd=$(mktemp -d)', 'trap \'rm -rf -- "$d"\' EXIT', ''];
+      if (fmt === 'script') {
+        const lines = ['#!/usr/bin/env bash', 'set -euo pipefail', 'd=$(mktemp -d)', 'trap \'rm -rf -- "$d"\' EXIT', ''];
+        steps.forEach((s, i) => {
+          lines.push(`# [${i + 1}/${steps.length}] ${s.item.name}`);
+          lines.push(s.fetchCmd);
+          lines.push(s.runCmd);
+          lines.push('');
+        });
+        return lines.join('\n').trimEnd();
+      }
+
+      const lines = ['(', 'set -euo pipefail', 'd=$(mktemp -d)', 'trap \'rm -rf -- "$d"\' EXIT', ''];
       steps.forEach((s, i) => {
         lines.push(`# [${i + 1}/${steps.length}] ${s.item.name}`);
         lines.push(s.fetchCmd);
-        lines.push(`${s.runCmd}${s.extra}`);
+        lines.push(s.runCmd);
         lines.push('');
       });
-      return lines.join('\n').trimEnd();
+      lines.push(`)${outerSuffix}`);
+      return lines.join('\n');
     }
 
     function highlightCommand(text) {
@@ -1470,7 +1468,7 @@
         tips.push('国内镜像仅建议国内服务器使用');
       }
       if (state.selected.has('bbr')) {
-        tips.push('BBRv3 装完需手动重启');
+        tips.push('BBRv3 仅 amd64，装完需手动重启');
       }
       const suffix = tips.length ? ` · ${tips.join(' · ')}` : '';
       consoleMetaEl.innerHTML = `<strong>已选 ${items.length} 项</strong>${suffix}`;
@@ -1489,44 +1487,42 @@
     }
 
     function renderHub() {
-      const sites = loadSites();
       siteGrid.innerHTML = '';
-      for (const site of sites) {
-        const card = document.createElement('div');
+      for (const site of DEFAULT_SITES) {
+        const card = document.createElement('a');
         card.className = 'site-card';
-
-        const link = document.createElement('a');
-        link.className = 'site-top';
-        link.href = site.url;
-        link.target = '_blank';
-        link.rel = 'noopener noreferrer';
-        link.innerHTML = `<span class="site-name">${site.name}</span><span class="site-arrow" aria-hidden="true">↗</span>`;
-
-        const bottom = document.createElement('div');
-        bottom.className = 'site-bottom';
-
-        const urlSpan = document.createElement('span');
-        urlSpan.className = 'site-url';
-        urlSpan.textContent = site.url.replace(/^https?:\/\//, '');
-
-        const editBtn = document.createElement('button');
-        editBtn.type = 'button';
-        editBtn.className = 'site-edit';
-        editBtn.textContent = '修改';
-        editBtn.addEventListener('click', () => {
-          const next = window.prompt(`设置「${site.name}」地址`, site.url);
-          if (next && /^https?:\/\//i.test(next.trim())) {
-            saveSiteUrl(site.id, next.trim());
-            renderHub();
-            showToast('地址已保存');
-          }
-        });
-
-        bottom.appendChild(urlSpan);
-        bottom.appendChild(editBtn);
-        card.appendChild(link);
-        card.appendChild(bottom);
+        card.href = site.url;
+        card.target = '_blank';
+        card.rel = 'noopener noreferrer';
+        card.innerHTML = `
+          <div class="site-top">
+            <span class="site-name">${escapeHtml(site.name)}</span>
+            <span class="site-arrow" aria-hidden="true">↗</span>
+          </div>
+          <div class="site-bottom">
+            <span class="site-url">${escapeHtml(site.url.replace(/^https?:\/\//, ''))}</span>
+          </div>
+        `;
         siteGrid.appendChild(card);
+      }
+
+      onlineGrid.innerHTML = '';
+      for (const tool of ONLINE_TOOLS) {
+        const card = document.createElement('a');
+        card.className = 'site-card';
+        card.href = tool.url;
+        card.target = '_blank';
+        card.rel = 'noopener noreferrer';
+        card.innerHTML = `
+          <div class="site-top">
+            <span class="site-name">${escapeHtml(tool.name)}</span>
+            <span class="site-arrow" aria-hidden="true">↗</span>
+          </div>
+          <div class="site-bottom">
+            <span class="site-url">${escapeHtml(tool.sub)}</span>
+          </div>
+        `;
+        onlineGrid.appendChild(card);
       }
 
       downloadGrid.innerHTML = '';
@@ -1622,10 +1618,7 @@
     });
 
     btnDownload.addEventListener('click', () => {
-      const prev = state.format;
-      state.format = 'multiline';
-      const content = buildCommandText() + '\n';
-      state.format = prev;
+      const content = buildCommandText('script') + '\n';
       const blob = new Blob([content], { type: 'text/x-shellscript;charset=utf-8' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');

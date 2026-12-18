@@ -58,7 +58,9 @@ elif name in ('curl', 'wget'):
 elif name == 'apt-get':
     if scenario == 'source-failed' and any('sourceparts=' in a for a in args): sys.exit(100)
     if 'download' in args:
-        assert 'Dir::Etc::sourceparts=-' in args
+        assert 'Dir::Etc::sourcelist=/dev/null' in args
+        parts = [a.split('=', 1)[1] for a in args if a.startswith('Dir::Etc::sourceparts=')]
+        assert len(parts) == 1 and (Path(parts[0]) / 'pgdg.sources').is_file()
         for package in ('postgresql-', 'postgresql-client-'):
             Path(package + major + '_mock.deb').write_text('mock package')
     if 'install' in args and any(a.endswith('.deb') for a in args):
