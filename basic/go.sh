@@ -47,6 +47,10 @@ readonly bin_dir=/usr/local/bin
 for name in go gofmt; do
     [[ ! -d $bin_dir/$name ]] || fail "$bin_dir/$name 是目录，不能替换。"
 done
+apt_go_status=$(dpkg-query -W -f='${db:Status-Status}\n' golang-go 2>/dev/null || true)
+if [[ $apt_go_status == installed ]]; then
+    printf '提示：检测到系统已通过 APT 安装 golang-go（/usr/bin/go），请确保 PATH 中 %s 优先级高于 /usr/bin，避免混用两套 Go 版本。\n' "$bin_dir"
+fi
 
 scratch=$(mktemp -d)
 trap 'rm -rf -- "$scratch"' EXIT

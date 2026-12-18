@@ -61,8 +61,13 @@ python_version=$(awk '$1 ~ /^cpython-3\.[0-9]+\.[0-9]+-/ {split($1,p,"-"); print
     | sort -t . -k1,1n -k2,2n -k3,3n | tail -n 1)
 [[ $python_version =~ ^3\.[0-9]+\.[0-9]+$ ]] || fail '当前平台没有可用的 CPython 稳定版。'
 printf '选定版本：Python %s\n' "$python_version"
-"${uv_command[@]}" python install "$python_version" --no-bin
-python_bin=$("${uv_command[@]}" python find "$python_version" --managed-python --no-python-downloads --no-project)
+python_bin=$("${uv_command[@]}" python find "$python_version" --managed-python --no-python-downloads --no-project 2>/dev/null || true)
+if [[ $python_bin == "$python_root/"* && -x $python_bin ]]; then
+    printf '已是最新稳定版 Python %s，跳过下载。\n' "$python_version"
+else
+    "${uv_command[@]}" python install "$python_version" --no-bin
+    python_bin=$("${uv_command[@]}" python find "$python_version" --managed-python --no-python-downloads --no-project)
+fi
 [[ $python_bin == "$python_root/"* && -x $python_bin ]] || fail '未找到公共安装目录中的 Python。'
 "$python_bin" -I -c 'import sys, ssl, sqlite3, bz2, lzma, ctypes, venv, ensurepip; assert sys.implementation.name == "cpython"; assert sys.version_info.releaselevel == "final"; assert ".".join(map(str,sys.version_info[:3])) == sys.argv[1]' "$python_version"
 # 验证非 root 服务用户也能执行；未登录用户使用默认 nobody 账号。

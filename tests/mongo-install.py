@@ -34,6 +34,7 @@ elif name == 'dpkg':
     elif '--compare-versions' in args:
         sys.exit(0 if scenario == 'downgrade' else 1)
 elif name == 'dpkg-query':
+    has_status = any('db:Status-Status' in a for a in args)
     if 'mongodb-org*' in args:
         if scenario == 'other-major':
             print(f'mongodb-org-server installed {other_major}.12')
@@ -43,9 +44,10 @@ elif name == 'dpkg-query':
     elif (root / 'installed').exists() or scenario in ('repeat', 'downgrade'):
         pkg = args[-1]
         if scenario == 'wrong-installed' and pkg == 'mongodb-org-server':
-            print(f'{other_major}.1')
+            ver = f'{other_major}.1'
         else:
-            print(version)
+            ver = version
+        print(f'installed {ver}' if has_status else ver)
     else:
         sys.exit(1)
 elif name in ('curl', 'wget'):
@@ -241,7 +243,11 @@ for major in ('9.0', '8.0'):
                 assert ['systemctl', 'is-active', '--quiet', 'mongod'] in calls
                 assert ['systemctl', 'is-enabled', '--quiet', 'mongod'] in calls
                 assert ['mongod', '--version'] in calls
-                assert any(c[0] == 'apt-get' and 'download' in c for c in calls)
+                if scenario == 'repeat':
+                    assert not any(c[0] == 'apt-get' and 'download' in c for c in calls), calls
+                    assert '跳过下载与安装' in result.stdout
+                else:
+                    assert any(c[0] == 'apt-get' and 'download' in c for c in calls), calls
                 assert '安装完成' in result.stdout
             else:
                 assert '安装完成' not in result.stdout

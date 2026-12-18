@@ -35,9 +35,13 @@ if name == 'uname':
 elif name == 'dpkg':
     if '--print-architecture' in args:
         print('arm64' if scenario == 'arm64' else 'amd64')
+    elif '--compare-versions' in args:
+        sys.exit(0 if scenario == 'downgrade' else 1)
 elif name == 'dpkg-query':
-    if (root / 'installed').exists():
-        print('6.1.0-old' if scenario == 'wrong-installed' else candidate)
+    has_status = any('db:Status-Status' in a for a in args)
+    if (root / 'installed').exists() or scenario in ('repeat', 'downgrade'):
+        ver = '6.1.0-old' if scenario == 'wrong-installed' else candidate
+        print(f'installed {ver}' if has_status else ver)
     else:
         sys.exit(1)
 elif name == 'curl':
@@ -167,6 +171,8 @@ def prepare(root, scenario):
         )
     if scenario == 'duplicate-source':
         (root / 'etc/apt/sources.list.d/other.list').write_text('deb https://deb.xanmod.org releases main\n')
+    if scenario == 'sysctl-override-warn':
+        (root / 'etc/sysctl.d/99-z-override.conf').write_text('net.core.default_qdisc=fq\n')
 
     return dict(
         os.environ,
@@ -192,14 +198,14 @@ def main():
 
     scenarios = [
         'debian-v3', 'debian-v1', 'debian-v2', 'debian-v4', 'lts', 'ubuntu24', 'ubuntu26',
-        'key-fallback', 'sysctl-nonzero', 'reboot', 'repeat', 'help',
+        'key-fallback', 'sysctl-nonzero', 'sysctl-override-warn', 'reboot', 'repeat', 'help',
         'old-debian', 'old-ubuntu', 'other-os', 'no-linux', 'non-root', 'no-systemd',
         'arm64', 'cpu-unsupported', 'argument', 'custom-source', 'duplicate-source',
         'update-failed', 'key-both-failed', 'gpg-failed', 'source-failed',
-        'cache-failed', 'candidate-none', 'candidate-empty', 'download-failed',
+        'cache-failed', 'candidate-none', 'candidate-empty', 'downgrade', 'download-failed',
         'missing-archive', 'install-failed', 'wrong-installed',
     ]
-    successes = set(scenarios[:12])
+    successes = set(scenarios[:13])
     gate_failures = {
         'old-debian', 'old-ubuntu', 'other-os', 'no-linux', 'non-root', 'no-systemd',
         'arm64', 'cpu-unsupported', 'argument', 'custom-source', 'duplicate-source',
@@ -252,6 +258,13 @@ def main():
                         'net.core.default_qdisc=fq_pie\nnet.ipv4.tcp_congestion_control=bbr\n'
                     )
                     assert ['sysctl', '--system'] in calls
+                    if scenario == 'repeat':
+                        assert not any(c[0] == 'apt-get' and 'download' in c for c in calls), calls
+                        assert '跳过下载与安装' in result.stdout
+                    else:
+                        assert any(c[0] == 'apt-get' and 'download' in c for c in calls), calls
+                    if scenario == 'sysctl-override-warn':
+                        assert '检测到更高优先级的 sysctl 配置' in result.stdout
                     assert '安装完成' in result.stdout
                     if scenario == 'key-fallback':
                         curl_urls = [a for c in calls if c[0] == 'curl' for a in c if a.startswith('https://')]

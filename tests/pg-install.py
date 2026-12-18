@@ -26,11 +26,12 @@ elif name == 'dpkg':
     if '--print-architecture' in args: print('amd64')
     elif '--compare-versions' in args: sys.exit(0 if scenario == 'downgrade' else 1)
 elif name == 'dpkg-query':
+    has_status = any('db:Status-Status' in a for a in args)
     if 'postgresql*' in args:
         if scenario == 'other-major': print('postgresql-16 installed')
         elif scenario == 'meta': print('postgresql installed')
     elif (root / 'installed').exists() or scenario in ('repeat', 'downgrade'):
-        print(version)
+        print(f'installed {version}' if has_status else version)
     else: sys.exit(1)
 elif name == 'pg_lsclusters':
     if scenario == 'custom-cluster': print(major + ' custom 5433 online postgres /data /log')
@@ -92,6 +93,11 @@ def prepare(root, major, scenario):
     (root / 'etc/apt/sources.list.d').mkdir(parents=True)
     (root / 'etc/os-release').write_text('ID=debian\nVERSION_ID=13\nVERSION_CODENAME=trixie\n')
     (root / 'run/systemd/system').mkdir(parents=True)
+    if scenario == 'repeat':
+        config = root / 'etc' / 'postgresql' / str(major) / 'main'
+        config.mkdir(parents=True, exist_ok=True)
+        (config / 'postgresql.conf').touch()
+        (config / 'start.conf').write_text('auto\n')
     env = dict(os.environ, PATH=str(bin_dir) + os.pathsep + os.environ['PATH'],
                PG_TEST_ROOT=str(root), PG_TEST_MAJOR=str(major), PG_TEST_SCENARIO=scenario)
     env.pop('PG_VERSION', None)
@@ -161,7 +167,11 @@ for major in (17, 18, 19):
                 assert f'postgresql@{major}-main' in calls
                 assert 'SHOW server_version_num' in calls
                 assert ' upgrade' not in calls
-                assert ' download ' in calls
+                if scenario == 'repeat':
+                    assert ' download ' not in calls, calls
+                    assert '跳过下载与安装' in result.stdout
+                else:
+                    assert ' download ' in calls, calls
             assert not list(root.glob('scratch.*'))
             total += 1
             print(f'PASS PG{major}: {scenario}')

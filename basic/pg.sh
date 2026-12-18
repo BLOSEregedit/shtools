@@ -154,6 +154,14 @@ install -m 0644 "$source_file" "$scratch/sources.list.d/pgdg.sources"
 official_options=(-o Dir::Etc::sourcelist=/dev/null -o "Dir::Etc::sourceparts=$scratch/sources.list.d"
     -o "Dir::State::lists=$scratch/lists" -o Dir::State::status=/dev/null)
 apt-get "${apt_options[@]}" "${official_options[@]}" -o APT::Update::Error-Mode=any update
+get_installed_version() {
+    local pkg_state pkg_status pkg_ver
+    pkg_state=$(dpkg-query -W -f='${db:Status-Status} ${Version}\n' "$1" 2>/dev/null || true)
+    read -r pkg_status pkg_ver <<< "$pkg_state"
+    if [[ $pkg_status == installed ]]; then
+        printf '%s' "$pkg_ver"
+    fi
+}
 select_candidate() {
     local package=$1 policy candidate installed
     if ! policy=$(apt-cache "${official_options[@]}" policy "$package"); then
@@ -161,7 +169,7 @@ select_candidate() {
     fi
     candidate=$(awk '/Candidate:/ && !found {print $2; found=1}' <<< "$policy")
     [[ $candidate =~ ^${PG_MAJOR}\.[0-9]+-.*pgdg ]] || fail "无官方稳定候选：$package ${candidate:-无}"
-    installed=$(dpkg-query -W -f='${Version}' "$package" 2>/dev/null || true)
+    installed=$(get_installed_version "$package")
     if [[ -n $installed ]] && dpkg --compare-versions "$installed" gt "$candidate"; then
         fail "已安装的 $package $installed 高于官方候选 $candidate，不自动降级。"
     fi
@@ -172,17 +180,24 @@ client_package=postgresql-client-$PG_MAJOR
 server_version=$(select_candidate "$server_package")
 client_version=$(select_candidate "$client_package")
 [[ $server_version == "$client_version" ]] || fail '官方服务端和客户端版本不一致。'
-(
-    cd "$scratch"
-    apt-get "${apt_options[@]}" "${official_options[@]}" download \
-        "$server_package=$server_version" "$client_package=$client_version"
-)
-packages=("$scratch"/*.deb)
-[[ ${#packages[@]} -eq 2 && -f ${packages[0]} && -f ${packages[1]} ]] || fail '未取得两个官方安装包。'
+installed_server=$(get_installed_version "$server_package")
+installed_client=$(get_installed_version "$client_package")
+if [[ $installed_server == "$server_version" && $installed_client == "$client_version" \
+    && -f /etc/postgresql/$PG_MAJOR/main/postgresql.conf ]]; then
+    printf '03 已是官方最新稳定版 %s，跳过下载与安装。\n' "$server_version"
+else
+    (
+        cd "$scratch"
+        apt-get "${apt_options[@]}" "${official_options[@]}" download \
+            "$server_package=$server_version" "$client_package=$client_version"
+    )
+    packages=("$scratch"/*.deb)
+    [[ ${#packages[@]} -eq 2 && -f ${packages[0]} && -f ${packages[1]} ]] || fail '未取得两个官方安装包。'
 
-printf '03 安装 PostgreSQL %s（已有同版本集群可能重启）。\n' "$server_version"
-apt-get "${apt_options[@]}" -o APT::Update::Error-Mode=any update
-apt-get "${apt_options[@]}" --no-remove -y -t "${codename}-pgdg" install "${packages[@]}"
+    printf '03 安装 PostgreSQL %s（已有同版本集群可能重启）。\n' "$server_version"
+    apt-get "${apt_options[@]}" -o APT::Update::Error-Mode=any update
+    apt-get "${apt_options[@]}" --no-remove -y -t "${codename}-pgdg" install "${packages[@]}"
+fi
 [[ $(dpkg-query -W -f='${Version}' "$server_package") == "$server_version" ]] || fail '服务端包版本不一致。'
 [[ $(dpkg-query -W -f='${Version}' "$client_package") == "$client_version" ]] || fail '客户端包版本不一致。'
 [[ -f /etc/postgresql/$PG_MAJOR/main/postgresql.conf ]] || fail '未创建默认 main 集群，请检查 postgresql-common 配置。'

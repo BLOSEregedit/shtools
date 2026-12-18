@@ -48,6 +48,7 @@ elif name == 'dpkg':
             sys.exit(0)
         sys.exit(0 if parse_ver(v1) > parse_ver(v2) else 1)
 elif name == 'dpkg-query':
+    has_status = any('db:Status-Status' in a for a in args)
     if 'couchbase-server' in args and 'couchbase-server-community' in args:
         if scenario == 'conflict-enterprise':
             print('couchbase-server installed 8.0.1-3800-1')
@@ -60,11 +61,12 @@ elif name == 'dpkg-query':
             print('couchbase-server-community installed 8.0.9-9999-1')
     elif (root / 'installed').exists() or scenario in ('repeat', 'downgrade'):
         if scenario == 'wrong-installed':
-            print('8.0.0-3777-1')
+            ver = '8.0.0-3777-1'
         elif scenario == 'downgrade' and not (root / 'installed').exists():
-            print('8.0.9-9999-1')
+            ver = '8.0.9-9999-1'
         else:
-            print(version)
+            ver = version
+        print(f'installed {ver}' if has_status else ver)
     else:
         sys.exit(1)
 elif name == 'curl':
@@ -245,6 +247,11 @@ for scenario in scenarios:
             assert ['systemctl', 'enable', '--now', 'couchbase-server'] in calls
             assert '8.0.1-3800-1' in result.stdout
             assert '8091' in result.stdout
+            if scenario == 'repeat':
+                assert not any(c[0] == 'apt-get' and 'download' in c for c in calls), calls
+                assert '跳过下载与安装' in result.stdout
+            else:
+                assert any(c[0] == 'apt-get' and 'download' in c for c in calls), calls
             assert '安装完成' in result.stdout
         else:
             assert '安装完成' not in result.stdout
@@ -269,8 +276,14 @@ for scenario in ('debian', 'ubuntu24', 'repeat', 'conflict-other-major', 'wrong-
         expected_ok = scenario in ('debian', 'ubuntu24', 'repeat')
         assert (result.returncode == 0) == expected_ok, (scenario, result.stdout, result.stderr)
         if expected_ok:
+            calls = [json.loads(line) for line in (root / 'calls').read_text().splitlines()] if (root / 'calls').exists() else []
             assert '7.6.6-6140-1' in result.stdout
             assert '8091' in result.stdout
+            if scenario == 'repeat':
+                assert not any(c[0] == 'apt-get' and 'download' in c for c in calls), calls
+                assert '跳过下载与安装' in result.stdout
+            else:
+                assert any(c[0] == 'apt-get' and 'download' in c for c in calls), calls
         else:
             assert not (root / 'installed').exists()
         assert not list(root.glob('scratch.*')), scenario

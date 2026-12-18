@@ -164,6 +164,7 @@ apt-get "${apt_options[@]}" "${official_options[@]}" -o APT::Update::Error-Mode=
 packages=(mysql-community-server mysql-community-client)
 versions=()
 specs=()
+all_up_to_date=1
 for package in "${packages[@]}"; do
     if ! policy=$(apt-cache "${official_options[@]}" policy "$package"); then
         fail "读取官方源候选版本失败：$package"
@@ -180,9 +181,17 @@ for package in "${packages[@]}"; do
         [[ $candidate_lc =~ ^([9]|[1-9][0-9]+)\.[0-9]+\.[0-9]+([.+-~].*)?$ ]] \
             || fail "无符合 innovation 通道的官方稳定候选：$package ${candidate:-无}"
     fi
-    installed=$(dpkg-query -W -f='${Version}' "$package" 2>/dev/null || true)
+    installed=''
+    pkg_state=$(dpkg-query -W -f='${db:Status-Status} ${Version}\n' "$package" 2>/dev/null || true)
+    read -r pkg_status pkg_ver <<< "$pkg_state"
+    if [[ $pkg_status == installed ]]; then
+        installed=$pkg_ver
+    fi
     if [[ -n $installed ]] && dpkg --compare-versions "$installed" gt "$candidate"; then
         fail "已安装的 $package $installed 高于官方候选 $candidate，不自动降级。"
+    fi
+    if [[ $installed != "$candidate" ]]; then
+        all_up_to_date=0
     fi
     versions+=("$candidate")
     specs+=("$package=$candidate")
@@ -191,16 +200,20 @@ done
 [[ ${versions[0]} == "${versions[1]}" ]] || fail '官方服务端和客户端候选版本不一致。'
 expected_version=${versions[0]}
 
-(
-    cd "$scratch"
-    apt-get "${apt_options[@]}" "${official_options[@]}" download "${specs[@]}"
-)
-archives=("$scratch"/*.deb)
-[[ ${#archives[@]} -eq ${#packages[@]} && -f ${archives[0]} && -f ${archives[1]} ]] || fail '未取得全部官方安装包。'
+if [[ $all_up_to_date -eq 1 ]]; then
+    printf '03 已是官方最新稳定版 %s，跳过下载与安装。\n' "$expected_version"
+else
+    (
+        cd "$scratch"
+        apt-get "${apt_options[@]}" "${official_options[@]}" download "${specs[@]}"
+    )
+    archives=("$scratch"/*.deb)
+    [[ ${#archives[@]} -eq ${#packages[@]} && -f ${archives[0]} && -f ${archives[1]} ]] || fail '未取得全部官方安装包。'
 
-printf '03 无交互安装 MySQL %s（已有同通道服务可能重启）。\n' "$expected_version"
-apt-get "${apt_options[@]}" -o APT::Update::Error-Mode=any update
-apt-get "${apt_options[@]}" --no-remove -y install "${archives[@]}"
+    printf '03 无交互安装 MySQL %s（已有同通道服务可能重启）。\n' "$expected_version"
+    apt-get "${apt_options[@]}" -o APT::Update::Error-Mode=any update
+    apt-get "${apt_options[@]}" --no-remove -y install "${archives[@]}"
+fi
 
 printf '04 验证安装包版本、systemd 服务与实际运行版本。\n'
 for i in "${!packages[@]}"; do

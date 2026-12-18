@@ -40,6 +40,7 @@ elif name == 'dpkg':
     elif '--compare-versions' in args:
         sys.exit(0 if scenario == 'downgrade' else 1)
 elif name == 'dpkg-query':
+    has_status = any('db:Status-Status' in a for a in args)
     if 'mariadb-server*' in args:
         if scenario == 'conflict-mariadb':
             print('mariadb-server installed 1:11.4.4-1')
@@ -52,9 +53,10 @@ elif name == 'dpkg-query':
     elif (root / 'installed').exists() or scenario in ('repeat', 'downgrade'):
         pkg = args[-1]
         if scenario == 'wrong-installed' and pkg == 'mysql-community-server':
-            print('8.4.1-1debian13')
+            ver = '8.4.1-1debian13'
         else:
-            print(version)
+            ver = version
+        print(f'installed {ver}' if has_status else ver)
     else:
         sys.exit(1)
 elif name == 'curl':
@@ -234,6 +236,11 @@ for scenario in scenarios:
                 assert 'arch=arm64' in config
             assert ['systemctl', 'enable', '--now', 'mysql'] in calls
             assert ['mysqld', '--version'] in calls
+            if scenario == 'repeat':
+                assert not any(c[0] == 'apt-get' and 'download' in c for c in calls), calls
+                assert '跳过下载与安装' in result.stdout
+            else:
+                assert any(c[0] == 'apt-get' and 'download' in c for c in calls), calls
             assert '安装完成' in result.stdout
         else:
             assert '安装完成' not in result.stdout
@@ -258,9 +265,15 @@ for scenario in ('debian', 'ubuntu24', 'repeat', 'conflict-mysql-84-for-innovati
         expected_ok = scenario in ('debian', 'ubuntu24', 'repeat')
         assert (result.returncode == 0) == expected_ok, (scenario, result.stdout, result.stderr)
         if expected_ok:
+            calls = [json.loads(line) for line in (root / 'calls').read_text().splitlines()] if (root / 'calls').exists() else []
             config = (root / 'etc/apt/sources.list.d/mysql.list').read_text()
             assert config.endswith(' mysql-innovation\n'), config
             assert '9.2.0' in result.stdout
+            if scenario == 'repeat':
+                assert not any(c[0] == 'apt-get' and 'download' in c for c in calls), calls
+                assert '跳过下载与安装' in result.stdout
+            else:
+                assert any(c[0] == 'apt-get' and 'download' in c for c in calls), calls
         else:
             assert not (root / 'installed').exists()
         assert not list(root.glob('scratch.*')), scenario

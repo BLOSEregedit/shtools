@@ -158,21 +158,37 @@ candidate=$(awk '/Candidate:/ && !found {print $2; found=1}' <<< "$policy")
 [[ -n $candidate && $candidate != '(none)' && $candidate =~ ^([0-9]+:)?[0-9]+\.[0-9]+([.~+-].*)?$ ]] \
     || fail "无有效官方候选包：$package ${candidate:-无}。"
 printf '  %s：%s\n' "$package" "$candidate"
-(
-    cd "$scratch"
-    apt-get "${apt_options[@]}" "${official_options[@]}" download "$package=$candidate"
-)
-archives=("$scratch"/*.deb)
-[[ ${#archives[@]} -eq 1 && -f ${archives[0]} ]] || fail "未取得官方安装包：$package"
+installed=''
+pkg_state=$(dpkg-query -W -f='${db:Status-Status} ${Version}\n' "$package" 2>/dev/null || true)
+read -r pkg_status pkg_ver <<< "$pkg_state"
+if [[ $pkg_status == installed ]]; then
+    installed=$pkg_ver
+fi
+if [[ -n $installed ]] && dpkg --compare-versions "$installed" gt "$candidate"; then
+    fail "已安装的 $package $installed 高于官方候选 $candidate，不自动降级。"
+fi
+if [[ $installed == "$candidate" ]]; then
+    install -d -m 0755 /etc/apt/keyrings /etc/apt/sources.list.d
+    install -m 0644 "$scratch/xanmod.gpg" "$key_file"
+    install -m 0644 "$scratch/xanmod-release.list" "$source_file"
+    printf '03 已是官方最新稳定版 %s，跳过下载与安装。\n' "$candidate"
+else
+    (
+        cd "$scratch"
+        apt-get "${apt_options[@]}" "${official_options[@]}" download "$package=$candidate"
+    )
+    archives=("$scratch"/*.deb)
+    [[ ${#archives[@]} -eq 1 && -f ${archives[0]} ]] || fail "未取得官方安装包：$package"
 
-printf '03 写入官方源并安装 %s。\n' "$package"
-install -d -m 0755 /etc/apt/keyrings /etc/apt/sources.list.d
-install -m 0644 "$scratch/xanmod.gpg" "$key_file"
-install -m 0644 "$scratch/xanmod-release.list" "$source_file"
-apt-get "${apt_options[@]}" -o APT::Update::Error-Mode=any update
-apt-get "${apt_options[@]}" --no-remove -y install "${archives[@]}"
-[[ $(dpkg-query -W -f='${Version}' "$package" 2>/dev/null || true) == "$candidate" ]] \
-    || fail "安装版本与官方候选不一致：$package"
+    printf '03 写入官方源并安装 %s。\n' "$package"
+    install -d -m 0755 /etc/apt/keyrings /etc/apt/sources.list.d
+    install -m 0644 "$scratch/xanmod.gpg" "$key_file"
+    install -m 0644 "$scratch/xanmod-release.list" "$source_file"
+    apt-get "${apt_options[@]}" -o APT::Update::Error-Mode=any update
+    apt-get "${apt_options[@]}" --no-remove -y install "${archives[@]}"
+    [[ $(dpkg-query -W -f='${Version}' "$package" 2>/dev/null || true) == "$candidate" ]] \
+        || fail "安装版本与官方候选不一致：$package"
+fi
 
 printf '04 写入 BBR sysctl 配置。\n'
 sysctl_file=/etc/sysctl.d/99-shtools-bbr.conf
@@ -182,6 +198,14 @@ net.core.default_qdisc=fq_pie
 net.ipv4.tcp_congestion_control=bbr
 EOF
 install -m 0644 "$scratch/99-shtools-bbr.conf" "$sysctl_file"
+for file in /etc/sysctl.d/*.conf; do
+    [[ -f $file ]] || continue
+    base=$(basename "$file")
+    [[ $base > 99-shtools-bbr.conf ]] || continue
+    if sed '/^[[:space:]]*#/d' "$file" | grep -Eq '^[[:space:]]*(net\.core\.default_qdisc|net\.ipv4\.tcp_congestion_control)[[:space:]]*='; then
+        printf '提示：检测到更高优先级的 sysctl 配置 %s 设置了 qdisc 或拥塞控制参数，可能会覆盖 %s，请人工核对。\n' "$file" "$sysctl_file"
+    fi
+done
 if ! sysctl --system; then
     printf '提示：当前内核尚未应用全部参数，重启切换内核后生效。\n'
 fi

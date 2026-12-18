@@ -28,10 +28,12 @@ elif name == 'dpkg':
     if '--print-architecture' in args: print('arm64' if scenario == 'arm64' else 'amd64')
     elif '--compare-versions' in args: sys.exit(0 if scenario == 'downgrade' else 1)
 elif name == 'dpkg-query':
+    has_status = any('db:Status-Status' in a for a in args)
     if 'docker.io' in args:
         if scenario == 'conflict': print('docker.io installed')
     elif (root / 'installed').exists() or scenario in ('repeat', 'downgrade'):
-        print('0.0.0' if scenario == 'wrong-installed' else versions[args[-1]])
+        ver = '0.0.0' if scenario == 'wrong-installed' else versions[args[-1]]
+        print(f'installed {ver}' if has_status else ver)
     else: sys.exit(1)
 elif name == 'apt-cache':
     assert 'Dir::Etc::sourceparts=-' in args
@@ -172,6 +174,11 @@ for scenario in scenarios:
             assert any(c[0] == 'docker' and c[1:] == ['compose', 'version', '--short'] for c in calls)
             assert ['systemctl', 'enable', '--now', 'docker'] in calls
             assert '安装完成' in result.stdout
+            if scenario == 'repeat':
+                assert not any(c[0] == 'apt-get' and 'download' in c for c in calls), calls
+                assert '跳过下载与安装' in result.stdout
+            else:
+                assert any(c[0] == 'apt-get' and 'download' in c for c in calls), calls
             assert compose_file.is_file()
             if compose_before:
                 content, metadata = compose_before
@@ -184,8 +191,12 @@ for scenario in scenarios:
             if scenario == 'repeat':
                 compose_file.write_text('services:\n  existing: preserved\n')
                 before_rerun = compose_file.stat()
-                rerun = subprocess.run(['bash', str(script)], env=env, capture_output=True, text=True)
+                (root / 'calls').unlink()
+                rerun = subprocess.run(['bash', str(script)], env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True)
                 assert rerun.returncode == 0, (rerun.stdout, rerun.stderr)
+                rerun_calls = [json.loads(line) for line in (root / 'calls').read_text().splitlines()]
+                assert not any(c[0] == 'apt-get' and 'download' in c for c in rerun_calls), rerun_calls
+                assert '跳过下载与安装' in rerun.stdout
                 assert compose_file.read_text() == 'services:\n  existing: preserved\n'
                 assert compose_file.stat().st_mtime_ns == before_rerun.st_mtime_ns
         else:

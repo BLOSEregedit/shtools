@@ -21,6 +21,21 @@ esac
 [[ -d /run/systemd/system ]] || fail '需要运行 systemd 的服务器。'
 command -v apt-get >/dev/null || fail '未找到 APT。'
 
+# 不自动卸载其他占用 80/443 端口的 Web 服务，避免中断已有业务。
+conflicts=$(dpkg-query -W -f='${binary:Package} ${db:Status-Status}\n' \
+    nginx nginx-full nginx-light nginx-core nginx-extras apache2 openresty haproxy lighttpd 2>/dev/null || true)
+while read -r package status; do
+    [[ $status != installed ]] || fail "已安装冲突 Web 服务包 $package，请先人工核对；不会自动卸载。"
+done <<< "$conflicts"
+
+source_file=/etc/apt/sources.list.d/caddy-stable.list
+for file in /etc/apt/sources.list /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources; do
+    [[ -f $file && $file != "$source_file" ]] || continue
+    if sed '/^[[:space:]]*#/d' "$file" | grep -F 'dl.cloudsmith.io/public/caddy/' >/dev/null; then
+        fail "已有另一份 Caddy 源：$file；请先核对重复或不同渠道配置。"
+    fi
+done
+
 export DEBIAN_FRONTEND=noninteractive
 # 常规升级可能重启服务；配置文件冲突时保留现有文件，不自动重启机器。
 export NEEDRESTART_MODE=a
@@ -42,10 +57,13 @@ curl --proto '=https' --proto-redir '=https' -fsSL --retry 3 --connect-timeout 2
     https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt -o "$scratch/caddy.list"
 grep -Eq '^deb .*https://dl\.cloudsmith\.io/public/caddy/stable/deb/debian ' "$scratch/caddy.list" \
     || fail '官方源文件内容不符合预期。'
+if [[ -e $source_file ]]; then
+    cmp -s "$scratch/caddy.list" "$source_file" || fail "已有不同的 $source_file，请人工核对后再执行。"
+fi
 gpg --batch --yes --dearmor -o "$scratch/caddy.gpg" "$scratch/caddy.key"
 install -d -m 0755 /usr/share/keyrings /etc/apt/sources.list.d
 install -m 0644 "$scratch/caddy.gpg" /usr/share/keyrings/caddy-stable-archive-keyring.gpg
-install -m 0644 "$scratch/caddy.list" /etc/apt/sources.list.d/caddy-stable.list
+install -m 0644 "$scratch/caddy.list" "$source_file"
 
 # 使用仅含官方稳定源的临时索引，防止系统源或 testing 源抢占候选版本。
 chmod 0755 "$scratch"
@@ -59,20 +77,29 @@ if ! policy=$(apt-cache "${official_options[@]}" policy caddy); then
 fi
 candidate=$(awk '/Candidate:/ && !found {print $2; found=1}' <<< "$policy")
 [[ ${candidate#*:} == 2.* ]] || fail "官方源未提供可安装的 Caddy 2：${candidate:-无}。"
-installed=$(dpkg-query -W -f='${Version}' caddy 2>/dev/null || true)
+installed=''
+pkg_state=$(dpkg-query -W -f='${db:Status-Status} ${Version}\n' caddy 2>/dev/null || true)
+read -r pkg_status pkg_ver <<< "$pkg_state"
+if [[ $pkg_status == installed ]]; then
+    installed=$pkg_ver
+fi
 if [[ -n $installed ]] && dpkg --compare-versions "$installed" gt "$candidate"; then
     fail "已安装版本 $installed 高于官方稳定版本 $candidate，不自动降级。"
 fi
 
-printf '03 安装官方稳定版本：%s\n' "$candidate"
-# 先从隔离的官方索引下载指定版本，再由系统 APT 处理依赖。
-(
-    cd "$scratch"
-    apt-get "${apt_options[@]}" "${official_options[@]}" download "caddy=$candidate"
-)
-packages=("$scratch"/caddy_*.deb)
-[[ ${#packages[@]} -eq 1 && -f ${packages[0]} ]] || fail '未取得唯一的 Caddy 安装包。'
-apt-get "${apt_options[@]}" --no-remove -y install "${packages[0]}"
+if [[ $installed == "$candidate" ]]; then
+    printf '03 已是官方最新稳定版 %s，跳过下载与安装。\n' "$candidate"
+else
+    printf '03 安装官方稳定版本：%s\n' "$candidate"
+    # 先从隔离的官方索引下载指定版本，再由系统 APT 处理依赖。
+    (
+        cd "$scratch"
+        apt-get "${apt_options[@]}" "${official_options[@]}" download "caddy=$candidate"
+    )
+    packages=("$scratch"/caddy_*.deb)
+    [[ ${#packages[@]} -eq 1 && -f ${packages[0]} ]] || fail '未取得唯一的 Caddy 安装包。'
+    apt-get "${apt_options[@]}" --no-remove -y install "${packages[0]}"
+fi
 
 printf '04 验证安装与服务。\n'
 [[ $(dpkg-query -W -f='${Version}' caddy) == "$candidate" ]] || fail '安装版本与官方候选版本不一致。'

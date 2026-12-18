@@ -47,6 +47,11 @@ elif name == 'dpkg':
         print('riscv64' if scenario == 'bad-arch' else arch)
     elif '--compare-versions' in args:
         sys.exit(0 if scenario == 'downgrade' else 1)
+elif name == 'dpkg-query':
+    if 'golang-go' in args and scenario == 'apt-golang-warn':
+        print('installed')
+        sys.exit(0)
+    sys.exit(1)
 elif name == 'apt-get':
     if 'update' in args and scenario == 'update-failed':
         sys.exit(100)
@@ -93,7 +98,7 @@ else:
 def prepare(root, scenario):
     bin_dir = root / 'bin'
     bin_dir.mkdir()
-    for name in ('uname', 'dpkg', 'apt-get', 'curl', 'sha256sum'):
+    for name in ('uname', 'dpkg', 'dpkg-query', 'apt-get', 'curl', 'sha256sum'):
         cmd = bin_dir / name
         cmd.write_text(MOCK)
         cmd.chmod(0o755)
@@ -148,12 +153,12 @@ def main():
     SCRATCH.mkdir(parents=True, exist_ok=True)
     source = (ROOT / 'basic/go.sh').read_text()
     scenarios = [
-        'debian', 'ubuntu24', 'ubuntu26', 'arm64', 'already-latest', 'upgrade-from-old', 'help',
+        'debian', 'ubuntu24', 'ubuntu26', 'arm64', 'already-latest', 'upgrade-from-old', 'apt-golang-warn', 'help',
         'old-debian', 'old-ubuntu', 'other-os', 'no-linux', 'non-root', 'argument', 'bad-arch',
         'update-failed', 'deps-failed', 'api-failed', 'only-prerelease', 'missing-arch',
         'downgrade', 'download-failed', 'bad-sha', 'wrong-binary-version',
     ]
-    successes = set(scenarios[:7])
+    successes = set(scenarios[:8])
 
     try:
         for scenario in scenarios:
@@ -178,6 +183,8 @@ def main():
                     assert '跳过下载与安装' in result.stdout
                     assert not any(c[0] == 'sha256sum' for c in calls)
                 elif scenario in successes and scenario != 'help':
+                    if scenario == 'apt-golang-warn':
+                        assert '检测到系统已通过 APT 安装 golang-go' in result.stdout
                     assert (root / 'usr/local/bin/go').is_symlink()
                     assert (root / 'usr/local/bin/gofmt').is_symlink()
                     assert '安装完成' in result.stdout

@@ -37,6 +37,7 @@ root=Path({str(root)!r})
 runtime=Path({str(runtime)!r})
 scenario={scenario!r}
 args=sys.argv[1:]
+with (root/'uv-calls').open('a') as f: f.write(' '.join(args)+'\\n')
 if '--version' in args: print('uv mock'); sys.exit(0)
 assert 'UV_PYTHON_INSTALL_MIRROR' not in os.environ
 assert os.environ['UV_PYTHON_INSTALL_DIR'] == str(root/'python-root')
@@ -54,6 +55,8 @@ elif 'install' in args:
     shutil.copy2(root/'python-template', runtime)
 elif 'find' in args:
     assert '--managed-python' in args and '--no-python-downloads' in args
+    if not runtime.exists():
+        sys.exit(1)
     print('/outside/python' if scenario == 'wrong-path' else runtime)
 else: raise RuntimeError(args)
 '''
@@ -103,12 +106,21 @@ else: raise RuntimeError(name)
                    UV_PYTHON_INSTALL_MIRROR='https://example.invalid')
         success = scenario in ('fresh', 'repeat', 'backup', 'ubuntu24', 'ubuntu26')
         for attempt in range(2 if scenario == 'repeat' else 1):
-            result = subprocess.run(['bash', str(script)], env=env, capture_output=True, text=True)
+            uv_calls_file = root / 'uv-calls'
+            if uv_calls_file.exists():
+                uv_calls_file.unlink()
+            result = subprocess.run(['bash', str(script)], env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=30)
             assert (result.returncode == 0) == success, (scenario, result.stdout, result.stderr)
+            uv_calls = uv_calls_file.read_text().splitlines() if uv_calls_file.exists() else []
             if success:
                 assert (defaults/'python').resolve() == runtime
                 assert (defaults/'python3').resolve() == runtime
                 assert result.stdout.rstrip().endswith('Python 3.14.11\nPython 3.14.11')
+                if scenario == 'repeat' and attempt == 1:
+                    assert not any('python install' in line for line in uv_calls), uv_calls
+                    assert '跳过下载' in result.stdout
+                else:
+                    assert any('python install' in line for line in uv_calls), uv_calls
                 if scenario == 'backup':
                     backup = next((root/'backups').iterdir())
                     assert (backup/'python').read_text() == 'existing executable'

@@ -174,25 +174,37 @@ while IFS= read -r ver; do
 done < <(awk -F'|' 'NF >= 2 {gsub(/^[[:space:]]+|[[:space:]]+$/, "", $2); print $2}' <<< "$madison_out")
 
 [[ -n $candidate ]] || fail "无符合 $COUCHBASE_MAJOR 的官方社区版稳定候选；请核对发行版和架构是否受官方支持。"
-installed=$(dpkg-query -W -f='${Version}' "$package" 2>/dev/null || true)
+installed=''
+pkg_state=$(dpkg-query -W -f='${db:Status-Status} ${Version}\n' "$package" 2>/dev/null || true)
+read -r pkg_status pkg_ver <<< "$pkg_state"
+if [[ $pkg_status == installed ]]; then
+    installed=$pkg_ver
+fi
 if [[ -n $installed ]] && dpkg --compare-versions "$installed" gt "$candidate"; then
     fail "已安装的 $package $installed 高于官方候选 $candidate，不自动降级。"
 fi
 printf '  %s：%s\n' "$package" "$candidate"
 
-(
-    cd "$scratch"
-    apt-get "${apt_options[@]}" "${official_options[@]}" download "$package=$candidate"
-)
-archives=("$scratch"/*.deb)
-[[ ${#archives[@]} -eq 1 && -f ${archives[0]} ]] || fail '未取得官方安装包。'
+if [[ $installed == "$candidate" ]]; then
+    install -d -m 0755 /usr/share/keyrings /etc/apt/sources.list.d
+    install -m 0644 "$scratch/couchbase.gpg" "$key_file"
+    install -m 0644 "$scratch/couchbase.list" "$source_file"
+    printf '03 已是官方最新稳定版 %s，跳过下载与安装。\n' "$candidate"
+else
+    (
+        cd "$scratch"
+        apt-get "${apt_options[@]}" "${official_options[@]}" download "$package=$candidate"
+    )
+    archives=("$scratch"/*.deb)
+    [[ ${#archives[@]} -eq 1 && -f ${archives[0]} ]] || fail '未取得官方安装包。'
 
-printf '03 写入官方源并安装 Couchbase 社区版 %s（已有同大版本服务可能重启）。\n' "$candidate"
-install -d -m 0755 /usr/share/keyrings /etc/apt/sources.list.d
-install -m 0644 "$scratch/couchbase.gpg" "$key_file"
-install -m 0644 "$scratch/couchbase.list" "$source_file"
-apt-get "${apt_options[@]}" -o APT::Update::Error-Mode=any update
-apt-get "${apt_options[@]}" --no-remove -y install "${archives[@]}"
+    printf '03 写入官方源并安装 Couchbase 社区版 %s（已有同大版本服务可能重启）。\n' "$candidate"
+    install -d -m 0755 /usr/share/keyrings /etc/apt/sources.list.d
+    install -m 0644 "$scratch/couchbase.gpg" "$key_file"
+    install -m 0644 "$scratch/couchbase.list" "$source_file"
+    apt-get "${apt_options[@]}" -o APT::Update::Error-Mode=any update
+    apt-get "${apt_options[@]}" --no-remove -y install "${archives[@]}"
+fi
 
 printf '04 验证安装包版本与 systemd 服务状态。\n'
 installed=$(dpkg-query -W -f='${Version}' "$package")
