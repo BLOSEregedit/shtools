@@ -1127,8 +1127,8 @@
         items: [
           {
             id: 'mongo', name: 'MongoDB', script: 'mongo.sh', order: 60,
-            versions: [{ value: '8.0', label: '8.0' }, { value: '7.0', label: '7.0' }],
-            defaultVersion: '8.0'
+            versions: [{ value: '9.0', label: '9.0' }, { value: '8.0', label: '8.0' }],
+            defaultVersion: '9.0'
           },
           {
             id: 'mysql', name: 'MySQL', script: 'mysql.sh', order: 70,
@@ -1174,7 +1174,7 @@
     const state = {
       tab: 'deploy',
       selected: new Set(['mirror']),
-      versions: { mirror: 'official', pg: '19', mongo: '8.0', mysql: 'innovation', couchbase: '8.0' },
+      versions: { mirror: 'official', pg: '19', mongo: '9.0', mysql: 'innovation', couchbase: '8.0' },
       subSelected: {
         tools: new Set(),
         utils: new Set()
@@ -1633,7 +1633,7 @@
 
     btnReset.addEventListener('click', () => {
       state.selected = new Set();
-      state.versions = { mirror: 'official', pg: '19', mongo: '8.0', mysql: 'innovation', couchbase: '8.0' };
+      state.versions = { mirror: 'official', pg: '19', mongo: '9.0', mysql: 'innovation', couchbase: '8.0' };
       state.subSelected.tools = new Set();
       state.subSelected.utils = new Set();
       renderDeploy();

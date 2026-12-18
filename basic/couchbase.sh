@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # 官方安装依据：https://docs.couchbase.com/server/current/install/ubuntu-debian-install.html
-# 官方 APT 仓库：https://packages.couchbase.com/releases/couchbase-server/community/deb
+# 官方 APT 仓库：https://packages.couchbase.com/repos/debian (suite: linux)
 # 通过官方 APT 源安装 Couchbase Server 社区版（couchbase-server-community），避免企业版商业许可风险。
 set -Eeuo pipefail
 export LC_ALL=C
@@ -113,8 +113,8 @@ trap 'rm -rf -- "$scratch"' EXIT
 arch=$(dpkg --print-architecture)
 source_file=/etc/apt/sources.list.d/couchbase.list
 key_file=/usr/share/keyrings/couchbase-archive-keyring.gpg
-printf 'deb [arch=%s signed-by=%s] https://packages.couchbase.com/releases/couchbase-server/community/deb %s main\n' \
-    "$arch" "$key_file" "$codename" > "$scratch/couchbase.list"
+printf 'deb [arch=%s signed-by=%s] https://packages.couchbase.com/repos/debian linux main\n' \
+    "$arch" "$key_file" > "$scratch/couchbase.list"
 if [[ -e $source_file ]]; then
     cmp -s "$scratch/couchbase.list" "$source_file" || fail "已有不同的 $source_file，请人工核对后再执行。"
 fi
@@ -133,16 +133,19 @@ printf '01 系统：%s；架构：%s；目标版本：Couchbase 社区版 %s。�
 apt-get "${apt_options[@]}" -o APT::Update::Error-Mode=any update
 apt-get "${apt_options[@]}" --no-remove -y install ca-certificates curl gnupg
 curl --proto '=https' --proto-redir '=https' -fsSL --retry 3 --connect-timeout 20 --max-time 180 \
-    https://packages.couchbase.com/clients/c/repos/deb/couchbase.key -o "$scratch/couchbase.asc"
+    https://packages.couchbase.com/releases/couchbase-release/couchbase-release-1.0-noarch.deb -o "$scratch/couchbase-release.deb"
+dpkg-deb --fsys-tarfile "$scratch/couchbase-release.deb" > "$scratch/couchbase-release.tar"
+tar -xOf "$scratch/couchbase-release.tar" ./usr/share/keyrings/couchbase-repokey.asc > "$scratch/couchbase.asc"
+rm -f -- "$scratch/couchbase-release.deb" "$scratch/couchbase-release.tar"
 gpg --batch --yes --dearmor -o "$scratch/couchbase.gpg" "$scratch/couchbase.asc"
-install -d -m 0755 /usr/share/keyrings /etc/apt/sources.list.d
-install -m 0644 "$scratch/couchbase.gpg" "$key_file"
-install -m 0644 "$scratch/couchbase.list" "$source_file"
+chmod 0644 "$scratch/couchbase.gpg"
 
 printf '02 核验官方签名索引并选取 Couchbase 社区版 %s 最新稳定包。\n' "$COUCHBASE_MAJOR"
 chmod 0755 "$scratch"
 install -d -m 0755 "$scratch/lists"
-official_options=(-o "Dir::Etc::sourcelist=$source_file" -o Dir::Etc::sourceparts=-
+printf 'deb [arch=%s signed-by=%s] https://packages.couchbase.com/repos/debian linux main\n' \
+    "$arch" "$scratch/couchbase.gpg" > "$scratch/couchbase-probe.list"
+official_options=(-o "Dir::Etc::sourcelist=$scratch/couchbase-probe.list" -o Dir::Etc::sourceparts=-
     -o "Dir::State::lists=$scratch/lists" -o Dir::State::status=/dev/null
     -o Dir::Etc::preferences=/dev/null -o Dir::Etc::preferencesparts=-)
 apt-get "${apt_options[@]}" "${official_options[@]}" -o APT::Update::Error-Mode=any update
@@ -184,7 +187,10 @@ printf '  %s：%s\n' "$package" "$candidate"
 archives=("$scratch"/*.deb)
 [[ ${#archives[@]} -eq 1 && -f ${archives[0]} ]] || fail '未取得官方安装包。'
 
-printf '03 安装 Couchbase 社区版 %s（已有同大版本服务可能重启）。\n' "$candidate"
+printf '03 写入官方源并安装 Couchbase 社区版 %s（已有同大版本服务可能重启）。\n' "$candidate"
+install -d -m 0755 /usr/share/keyrings /etc/apt/sources.list.d
+install -m 0644 "$scratch/couchbase.gpg" "$key_file"
+install -m 0644 "$scratch/couchbase.list" "$source_file"
 apt-get "${apt_options[@]}" -o APT::Update::Error-Mode=any update
 apt-get "${apt_options[@]}" --no-remove -y install "${archives[@]}"
 

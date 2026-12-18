@@ -215,7 +215,7 @@ runtime_version=$(awk '{for (i=1; i<=NF; i++) if ($i == "Ver" && i < NF) {print 
 runtime_version=${runtime_version%%-*}
 expected_upstream=${expected_version#*:}
 expected_upstream=${expected_upstream%%-*}
-[[ $runtime_version == "$expected_upstream" ]] \
+[[ $expected_upstream == "$runtime_version" || $expected_upstream == "${runtime_version}."* ]] \
     || fail "实际运行版本 ${runtime_version:-未知} 与安装包 $expected_version 不一致。"
 printf '%s\n' "$mysqld_out"
 printf '安装完成：MySQL %s（通道：%s）服务已运行，并已设置开机启动。\n' "$runtime_version" "$channel_label"

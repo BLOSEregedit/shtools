@@ -123,11 +123,11 @@ printf '01 系统：%s；架构：%s；CPU 级别：x64v%s（目标包：%s）�
 apt-get "${apt_options[@]}" -o APT::Update::Error-Mode=any update
 apt-get "${apt_options[@]}" --no-remove -y install ca-certificates curl gnupg
 
-if ! curl --proto '=https' --proto-redir '=https' -fsSL --retry 3 --connect-timeout 20 --max-time 180 \
-    https://dl.xanmod.org/archive.key -o "$scratch/xanmod.asc"; then
+if ! curl --proto '=https' --proto-redir '=https' -fsSL --connect-timeout 15 --max-time 30 \
+    https://gitlab.com/afrd.gpg -o "$scratch/xanmod.asc"; then
     printf '主密钥地址下载失败，尝试备用地址...\n'
-    curl --proto '=https' --proto-redir '=https' -fsSL --retry 3 --connect-timeout 20 --max-time 180 \
-        https://gitlab.com/afrd.gpg -o "$scratch/xanmod.asc" \
+    curl --proto '=https' --proto-redir '=https' -fsSL --connect-timeout 15 --max-time 30 \
+        https://dl.xanmod.org/archive.key -o "$scratch/xanmod.asc" \
         || fail '下载 XanMod GPG 密钥失败（主地址和备用地址均不可用）。'
 fi
 gpg --batch --yes --dearmor -o "$scratch/xanmod.gpg" "$scratch/xanmod.asc"

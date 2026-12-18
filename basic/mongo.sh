@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # 官方安装依据：https://www.mongodb.com/docs/manual/tutorial/install-mongodb-on-debian/
-# 统一安装入口，支持 MongoDB 社区版 8.0（默认 LTS）与 7.0；固定所选大版本并安装该大版本官方最新稳定补丁。
+# 统一安装入口，支持 MongoDB 社区版 9.0（默认，支持 Debian 13+ / Ubuntu 24+）与 8.0（Ubuntu 24+ LTS）；固定所选大版本并安装该大版本官方最新稳定补丁。
 set -Eeuo pipefail
 export LC_ALL=C
 
@@ -10,17 +10,17 @@ trap 'printf "安装失败（第 %s 行）。已完成的包或软件源修改�
 usage() {
     cat <<'EOF'
 用法：
-  sudo bash ./mongo.sh [8.0|7.0]
-  sudo bash ./mongo.sh --version <8.0|7.0>
-  sudo MONGO_VERSION=<8.0|7.0> bash ./mongo.sh
-  sudo bash ./mongo.sh              # 交互终端下提示选择（默认 8.0）；非交互环境默认安装 8.0
+  sudo bash ./mongo.sh [9.0|8.0]
+  sudo bash ./mongo.sh --version <9.0|8.0>
+  sudo MONGO_VERSION=<9.0|8.0> bash ./mongo.sh
+  sudo bash ./mongo.sh              # 交互终端下提示选择（默认 9.0）；非交互环境默认安装 9.0
 EOF
 }
 
 validate_major() {
     case "$1" in
-        8.0|7.0) return 0 ;;
-        *) fail "不支持的 MongoDB 大版本：${1:-空}；仅支持 8.0、7.0。" ;;
+        9.0|8.0) return 0 ;;
+        *) fail "不支持的 MongoDB 大版本：${1:-空}；仅支持 9.0、8.0。" ;;
     esac
 }
 
@@ -32,7 +32,7 @@ while [[ $# -gt 0 ]]; do
             exit 0
             ;;
         --version)
-            [[ $# -ge 2 ]] || fail '--version 需要指定版本号（8.0 或 7.0）。'
+            [[ $# -ge 2 ]] || fail '--version 需要指定版本号（9.0 或 8.0）。'
             [[ -z $cli_major ]] || fail '版本号只能指定一次。'
             cli_major=$2
             shift 2
@@ -85,12 +85,12 @@ command -v apt-get >/dev/null || fail '未找到 APT。'
 
 if [[ -z $MONGO_MAJOR ]]; then
     if [[ -t 0 ]]; then
-        printf '请选择要安装的 MongoDB 大版本（8.0 / 7.0，直接回车默认 8.0）：'
+        printf '请选择要安装的 MongoDB 大版本（9.0 / 8.0，直接回车默认 9.0）：'
         IFS= read -r choice || fail '未读取到版本选择。'
-        MONGO_MAJOR=${choice:-8.0}
+        MONGO_MAJOR=${choice:-9.0}
         validate_major "$MONGO_MAJOR"
     else
-        MONGO_MAJOR=8.0
+        MONGO_MAJOR=9.0
     fi
 fi
 readonly MONGO_MAJOR
@@ -131,14 +131,14 @@ apt-get "${apt_options[@]}" --no-remove -y install ca-certificates curl gnupg
 curl --proto '=https' --proto-redir '=https' -fsSL --retry 3 --connect-timeout 20 --max-time 180 \
     "https://www.mongodb.org/static/pgp/server-${MONGO_MAJOR}.asc" -o "$scratch/mongodb.asc"
 gpg --batch --yes --dearmor -o "$scratch/mongodb.gpg" "$scratch/mongodb.asc"
-install -d -m 0755 /usr/share/keyrings /etc/apt/sources.list.d
-install -m 0644 "$scratch/mongodb.gpg" "$key_file"
-install -m 0644 "$scratch/mongodb-org.list" "$source_file"
+chmod 0644 "$scratch/mongodb.gpg"
 
 printf '02 核验官方签名索引并选取 MongoDB %s 稳定包。\n' "$MONGO_MAJOR"
 chmod 0755 "$scratch"
 install -d -m 0755 "$scratch/lists"
-official_options=(-o "Dir::Etc::sourcelist=$source_file" -o Dir::Etc::sourceparts=-
+printf 'deb [arch=%s signed-by=%s] https://repo.mongodb.org/apt/%s %s/mongodb-org/%s %s\n' \
+    "$arch" "$scratch/mongodb.gpg" "$repo_distro" "$codename" "$MONGO_MAJOR" "$repo_component" > "$scratch/mongodb-probe.list"
+official_options=(-o "Dir::Etc::sourcelist=$scratch/mongodb-probe.list" -o Dir::Etc::sourceparts=-
     -o "Dir::State::lists=$scratch/lists" -o Dir::State::status=/dev/null
     -o Dir::Etc::preferences=/dev/null -o Dir::Etc::preferencesparts=-)
 apt-get "${apt_options[@]}" "${official_options[@]}" -o APT::Update::Error-Mode=any update
@@ -177,7 +177,10 @@ archives=("$scratch"/*.deb)
 [[ ${#archives[@]} -eq ${#packages[@]} && -f ${archives[0]} && -f ${archives[1]} ]] \
     || fail '未取得全部官方安装包。'
 
-printf '03 安装 MongoDB %s（已有 mongod 服务可能重启）。\n' "$expected_version"
+printf '03 写入官方源并安装 MongoDB %s（已有 mongod 服务可能重启）。\n' "$expected_version"
+install -d -m 0755 /usr/share/keyrings /etc/apt/sources.list.d
+install -m 0644 "$scratch/mongodb.gpg" "$key_file"
+install -m 0644 "$scratch/mongodb-org.list" "$source_file"
 apt-get "${apt_options[@]}" -o APT::Update::Error-Mode=any update
 apt-get "${apt_options[@]}" --no-remove -y install "${archives[@]}"
 

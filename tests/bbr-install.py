@@ -44,7 +44,7 @@ elif name == 'curl':
     url = next((a for a in args if a.startswith('https://')), '')
     if scenario == 'wrapper-download-failed':
         sys.exit(22)
-    if scenario == 'key-fallback' and 'dl.xanmod.org' in url:
+    if scenario == 'key-fallback' and 'gitlab.com' in url:
         sys.exit(22)
     if scenario == 'key-both-failed':
         sys.exit(22)

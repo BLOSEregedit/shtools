@@ -60,7 +60,7 @@ printf '01 系统：%s；架构：%s。安装依赖并配置 Redis 官方源（�
 apt-get "${apt_options[@]}" -o APT::Update::Error-Mode=any update
 apt-get "${apt_options[@]}" --no-remove -y install ca-certificates curl gnupg
 curl --proto '=https' --proto-redir '=https' -fsSL --retry 3 --connect-timeout 20 --max-time 180 \
-    https://packages.redis.io/gpg -o "$scratch/redis.asc"
+    https://packages.redis.io/keys/deb -o "$scratch/redis.asc"
 gpg --batch --yes --dearmor -o "$scratch/redis.gpg" "$scratch/redis.asc"
 install -d -m 0755 /usr/share/keyrings /etc/apt/sources.list.d
 install -m 0644 "$scratch/redis.gpg" "$key_file"

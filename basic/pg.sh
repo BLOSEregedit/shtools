@@ -201,7 +201,7 @@ actual_version=$(runuser -u postgres -- "$psql_bin" -X -h /var/run/postgresql -p
 expected_patch=${server_version%%-*}
 expected_num=$((PG_MAJOR * 10000 + ${expected_patch#*.}))
 [[ $actual_version == "$expected_num" ]] || fail "实际运行版本 $actual_version 与安装包 $server_version 不一致。"
-runuser -u postgres -- "$psql_bin" -X -h /var/run/postgresql -p 5432 -d postgres -c 'SELECT version();'
+runuser -u postgres -- "$psql_bin" -X -P pager=off -h /var/run/postgresql -p 5432 -d postgres -c 'SELECT version();'
 printf '安装完成：PostgreSQL %s，main 集群已运行并设置开机启动。\n' "$server_version"
 printf '配置：/etc/postgresql/%s/main/\n数据：/var/lib/postgresql/%s/main/\n端口：5432\n' "$PG_MAJOR" "$PG_MAJOR"
 printf '未创建业务账号或数据库，未配置远程访问，未迁移任何数据。\n'

@@ -71,7 +71,11 @@ elif name == 'curl':
     if scenario == 'key-failed':
         sys.exit(22)
     out = args[args.index('-o') + 1]
-    Path(out).write_text('-----BEGIN PGP PUBLIC KEY BLOCK-----\nmock\n')
+    Path(out).write_bytes(b'mock-couchbase-release-deb')
+elif name == 'dpkg-deb':
+    sys.stdout.write('mock-tar-stream')
+elif name == 'tar':
+    sys.stdout.write('-----BEGIN PGP PUBLIC KEY BLOCK-----\nmock\n')
 elif name == 'gpg':
     if scenario == 'gpg-failed':
         sys.exit(2)
@@ -137,7 +141,7 @@ else:
 def prepare(root, scenario, major='8.0'):
     bin_dir = root / 'bin'
     bin_dir.mkdir()
-    for name in ('uname', 'dpkg', 'dpkg-query', 'curl', 'gpg', 'apt-cache',
+    for name in ('uname', 'dpkg', 'dpkg-query', 'dpkg-deb', 'tar', 'curl', 'gpg', 'apt-cache',
                  'apt-get', 'systemctl'):
         command = bin_dir / name
         command.write_text(MOCK)
@@ -235,9 +239,7 @@ for scenario in scenarios:
         assert not any('upgrade' in c or c[0] == 'apt-mark' for c in calls)
         if scenario in successes:
             config = (root / 'etc/apt/sources.list.d/couchbase.list').read_text()
-            assert 'https://packages.couchbase.com/releases/couchbase-server/community/deb ' in config and config.endswith(' main\n'), config
-            if scenario == 'ubuntu-codename':
-                assert ' noble main' in config
+            assert 'https://packages.couchbase.com/repos/debian linux main\n' in config, config
             if scenario == 'arm64':
                 assert 'arch=arm64' in config
             assert ['systemctl', 'enable', '--now', 'couchbase-server'] in calls

@@ -20,9 +20,9 @@ args = sys.argv[1:]
 root = Path(os.environ['MONGO_TEST_ROOT'])
 major = os.environ['MONGO_TEST_MAJOR']
 scenario = os.environ['MONGO_TEST_SCENARIO']
-patch = '4' if major == '8.0' else '15'
+patch = '9' if major == '9.0' else '40'
 version = f'{major}.{patch}'
-other_major = '7.0' if major == '8.0' else '8.0'
+other_major = '8.0' if major == '9.0' else '9.0'
 with (root / 'calls').open('a') as f:
     f.write(json.dumps([name] + args) + '\n')
 
@@ -146,7 +146,7 @@ def prepare(root, major, scenario):
     if scenario == 'custom-source':
         (root / f'etc/apt/sources.list.d/mongodb-org-{major}.list').write_text('custom mongo source\n')
     if scenario == 'duplicate-source':
-        other = '7.0' if major == '8.0' else '8.0'
+        other = '8.0' if major == '9.0' else '9.0'
         (root / f'etc/apt/sources.list.d/mongodb-org-{other}.list').write_text(
             f'deb https://repo.mongodb.org/apt/debian trixie/mongodb-org/{other} main\n'
         )
@@ -211,7 +211,7 @@ pre_apt_failures = {
 }
 total = 0
 
-for major in ('8.0', '7.0'):
+for major in ('9.0', '8.0'):
     for scenario in scenarios:
         with tempfile.TemporaryDirectory(dir=SCRATCH) as directory:
             root = Path(directory)
@@ -252,17 +252,17 @@ for major in ('8.0', '7.0'):
             print(f'PASS MongoDB {major}: {scenario}')
 
 cli_cases = [
-    ('default-non-interactive', [], {}, '8.0', True),
-    ('flag-space', ['--version', '7.0'], {}, '7.0', True),
-    ('flag-equals', ['--version=8.0'], {}, '8.0', True),
-    ('env-only', [], {'MONGO_VERSION': '7.0'}, '7.0', True),
-    ('cli-overrides-env', ['8.0'], {'MONGO_VERSION': '7.0'}, '8.0', True),
-    ('help', ['--help'], {}, '8.0', True),
-    ('invalid-version', ['6.0'], {}, '8.0', False),
-    ('invalid-env', [], {'MONGO_VERSION': '6.0'}, '8.0', False),
-    ('unknown-flag', ['--foo'], {}, '8.0', False),
-    ('extra-arg', ['8.0', '7.0'], {}, '8.0', False),
-    ('duplicate-version', ['--version', '8.0', '7.0'], {}, '8.0', False),
+    ('default-non-interactive', [], {}, '9.0', True),
+    ('flag-space', ['--version', '8.0'], {}, '8.0', True),
+    ('flag-equals', ['--version=9.0'], {}, '9.0', True),
+    ('env-only', [], {'MONGO_VERSION': '8.0'}, '8.0', True),
+    ('cli-overrides-env', ['9.0'], {'MONGO_VERSION': '8.0'}, '9.0', True),
+    ('help', ['--help'], {}, '9.0', True),
+    ('invalid-version', ['7.0'], {}, '9.0', False),
+    ('invalid-env', [], {'MONGO_VERSION': '7.0'}, '9.0', False),
+    ('unknown-flag', ['--foo'], {}, '9.0', False),
+    ('extra-arg', ['9.0', '8.0'], {}, '9.0', False),
+    ('duplicate-version', ['--version', '9.0', '8.0'], {}, '9.0', False),
 ]
 for name, argv, extra_env, major, expected_success in cli_cases:
     with tempfile.TemporaryDirectory(dir=SCRATCH) as directory:
@@ -290,9 +290,9 @@ for name, argv, extra_env, major, expected_success in cli_cases:
         print(f'PASS cli: {name}')
 
 for name, user_input, major, expected_success in [
-    ('tty-default-enter', '\n', '8.0', True),
-    ('tty-select-7.0', '7.0\n', '7.0', True),
-    ('tty-invalid', '6.0\n', '8.0', False),
+    ('tty-default-enter', '\n', '9.0', True),
+    ('tty-select-8.0', '8.0\n', '8.0', True),
+    ('tty-invalid', '7.0\n', '9.0', False),
 ]:
     with tempfile.TemporaryDirectory(dir=SCRATCH) as directory:
         root = Path(directory)
@@ -339,4 +339,4 @@ for scenario in ('wrapper-curl', 'wrapper-wget', 'wrapper-download-failed', 'wra
         total += 1
         print(f'PASS wrapper mongoDB.sh: {scenario}')
 
-print(f'{total} 个隔离模拟场景通过；涵盖 mongo.sh（8.0/7.0、Debian/Ubuntu、参数/环境变量/默认最新/交互选择）与 mongoDB.sh 包装入口。未进行 Linux 实机安装。')
+print(f'{total} 个隔离模拟场景通过；涵盖 mongo.sh（9.0/8.0、Debian/Ubuntu、参数/环境变量/默认最新/交互选择）与 mongoDB.sh 包装入口。未进行 Linux 实机安装。')
