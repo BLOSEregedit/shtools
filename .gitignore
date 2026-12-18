@@ -1,1 +1,14 @@
+# OS & Editor
+.DS_Store
+*.swp
+.idea/
+.vscode/
+
+# Secrets & Local Env
+.env
+.env.*
+!.env.example
+
+# AI Working Artifacts & Local Config
 .tmp/
+.claude/settings.local.json

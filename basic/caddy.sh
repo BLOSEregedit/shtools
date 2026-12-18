@@ -4,7 +4,7 @@ set -Eeuo pipefail
 export LC_ALL=C
 
 fail() { printf '错误：%s\n' "$*" >&2; exit 1; }
-trap 'printf "安装失败（第 %s 行）。请检查上方错误；系统更新可能已经完成。\n" "$LINENO" >&2' ERR
+trap 'printf "安装失败（第 %s 行）。请检查上方错误；已完成的包或源修改不会自动回滚。\n" "$LINENO" >&2' ERR
 
 [[ $# -eq 0 ]] || fail '本脚本不接受参数。'
 [[ $(uname -s) == Linux ]] || fail '仅支持 Linux。'
@@ -28,12 +28,11 @@ apt_options=(-o DPkg::Lock::Timeout=300 -o Acquire::Retries=3
     -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold)
 
 printf '系统：%s；架构：%s\n' "$PRETTY_NAME" "$(dpkg --print-architecture)"
-printf '01 更新软件索引并执行常规系统升级（可能重启服务）。\n'
+printf '01 更新软件索引并安装依赖（不执行全系统 upgrade）。\n'
 apt-get "${apt_options[@]}" -o APT::Update::Error-Mode=any update
-apt-get "${apt_options[@]}" -y upgrade
+apt-get "${apt_options[@]}" --no-remove -y install ca-certificates curl gnupg debian-keyring debian-archive-keyring apt-transport-https
 
-printf '02 安装依赖并配置 Caddy 官方稳定源。\n'
-apt-get "${apt_options[@]}" -y install ca-certificates curl gnupg debian-keyring debian-archive-keyring apt-transport-https
+printf '02 配置 Caddy 官方稳定源。\n'
 
 scratch=$(mktemp -d)
 trap 'rm -rf -- "$scratch"' EXIT

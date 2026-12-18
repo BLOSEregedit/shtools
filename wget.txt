@@ -1,40 +1,51 @@
 ----------------------------------------------------------------------------
 ********************        01 basic 脚本       ******************
 
-## 01 curl-mtr-dig
-wget https://raw.githubusercontent.com/BLOSEregedit/shtools/main/basic/curl-mtr-dig.sh && chmod +x curl-mtr-dig.sh && ./curl-mtr-dig.sh
+## 01 服务器基础排障工具包（Debian 13+ / Ubuntu 24+；root；不锁 SSH、不做全系统 upgrade）
+wget --https-only -O tools-install.sh https://raw.githubusercontent.com/BLOSEregedit/shtools/main/basic/tools.sh && bash ./tools-install.sh
 
-## 02 Docker Engine + Compose 插件官方最新稳定版（Debian 13+ / Ubuntu 24+；root；默认创建 /root/docker-compose.yml，已有文件保留）
+## 01-compat curl-mtr-dig 兼容入口（薄包装，拉取并调用 basic/tools.sh）
+wget --https-only -O curl-mtr-dig.sh https://raw.githubusercontent.com/BLOSEregedit/shtools/main/basic/curl-mtr-dig.sh && bash ./curl-mtr-dig.sh
+
+## 02 XanMod BBRv3 内核（Debian 13+ / Ubuntu 24+；amd64；root；默认不自动重启，加 --reboot 自动重启）
+wget --https-only -O bbr-install.sh https://raw.githubusercontent.com/BLOSEregedit/shtools/main/basic/bbr.sh && bash ./bbr-install.sh
+
+## 02-compat BBRv3 兼容入口（薄包装，拉取并调用 basic/bbr.sh）
+wget --https-only -O BBRv3.sh https://raw.githubusercontent.com/BLOSEregedit/shtools/main/basic/BBRv3.sh && bash ./BBRv3.sh
+
+## 03 Docker Engine + Compose 插件官方最新稳定版（Debian 13+ / Ubuntu 24+；root；默认创建 /root/docker-compose.yml，已有文件保留）
 wget --https-only -O docker-install.sh https://raw.githubusercontent.com/BLOSEregedit/shtools/main/basic/docker.sh && bash ./docker-install.sh
 
-## 03 Docker + Docker Compose 组合入口（同上，不再额外安装独立 docker-compose）
+## 03-compat Docker + Docker Compose 组合入口（薄包装，拉取并调用 basic/docker.sh）
 wget --https-only -O docker-compose-install.sh https://raw.githubusercontent.com/BLOSEregedit/shtools/main/basic/docker-compose.sh && bash ./docker-compose-install.sh
 
-## 04 mongoDB 「须先装好 docker-compose」
-wget https://raw.githubusercontent.com/BLOSEregedit/shtools/main/basic/mongoDB.sh && chmod +x mongoDB.sh && ./mongoDB.sh
-
-## 05 BBRv3
-wget https://raw.githubusercontent.com/BLOSEregedit/shtools/main/basic/BBRv3.sh && chmod +x BBRv3.sh && ./BBRv3.sh
-
-## 06 Caddy 2 官方最新稳定版（Debian 13+ / Ubuntu 24+；先常规升级系统，可能重启服务）
-## 使用 root 执行，需要 wget。
+## 04 Caddy 2 官方最新稳定版（Debian 13+ / Ubuntu 24+；root；不执行全系统 upgrade）
 wget --https-only -O caddy-install.sh https://raw.githubusercontent.com/BLOSEregedit/shtools/main/basic/caddy.sh && bash ./caddy-install.sh
 
-
-## 07 PostgreSQL 17 / 18 / 19 统一入口（Debian 13+ / Ubuntu 24+；root；传参 17/18/19 或设 PG_VERSION，交互终端可不传参手选）
+## 05 PostgreSQL 17 / 18 / 19 统一入口（Debian 13+ / Ubuntu 24+；root；传参 17/18/19 或设 PG_VERSION，交互终端可手选）
 wget --https-only -O pg.sh https://raw.githubusercontent.com/BLOSEregedit/shtools/main/basic/pg.sh && bash ./pg.sh 19
 
-## 08 PostgreSQL 17 兼容入口（薄包装，拉取并调用 basic/pg.sh 17）
+## 05-compat PostgreSQL 17 / 18 兼容入口（薄包装，分别调用 basic/pg.sh 17 / 18）
 wget --https-only -O PG17.sh https://raw.githubusercontent.com/BLOSEregedit/shtools/main/basic/PG17.sh && bash ./PG17.sh
-
-## 09 PostgreSQL 18 兼容入口（薄包装，拉取并调用 basic/pg.sh 18；与 17/19 三选一，不用于大版本升级）
 wget --https-only -O PG18.sh https://raw.githubusercontent.com/BLOSEregedit/shtools/main/basic/PG18.sh && bash ./PG18.sh
+
+## 06 Redis 官方最新稳定版（Debian 13+ / Ubuntu 24+；root；默认仅本机 127.0.0.1:6379）
+wget --https-only -O redis-install.sh https://raw.githubusercontent.com/BLOSEregedit/shtools/main/basic/redis.sh && bash ./redis-install.sh
+
+## 07 MongoDB 8.0 / 7.0 官方社区版（Debian 13+ / Ubuntu 24+；root；默认 8.0 LTS，可传参 7.0 或设 MONGO_VERSION）
+wget --https-only -O mongo-install.sh https://raw.githubusercontent.com/BLOSEregedit/shtools/main/basic/mongo.sh && bash ./mongo-install.sh
+
+## 07-compat mongoDB 兼容入口（薄包装，拉取并调用 basic/mongo.sh 8.0）
+wget --https-only -O mongoDB.sh https://raw.githubusercontent.com/BLOSEregedit/shtools/main/basic/mongoDB.sh && bash ./mongoDB.sh
+
+## 08 MySQL 8.4 / innovation 官方源（Debian 13+ / Ubuntu 24+；root；默认 8.4 LTS，可传参 innovation 或设 MYSQL_VERSION）
+wget --https-only -O mysql-install.sh https://raw.githubusercontent.com/BLOSEregedit/shtools/main/basic/mysql.sh && bash ./mysql-install.sh
+
+## 09 Couchbase 社区版 8.0 / 7.6 官方源（Debian 13+ / Ubuntu 24+；root；默认 8.0，可传参 7.6 或设 COUCHBASE_VERSION）
+wget --https-only -O couchbase-install.sh https://raw.githubusercontent.com/BLOSEregedit/shtools/main/basic/couchbase.sh && bash ./couchbase-install.sh
 
 ## 10 Python 最新稳定版（uv 预编译；root；设置 python/python3 默认命令并输出版本）
 wget --https-only -O python-install.sh https://raw.githubusercontent.com/BLOSEregedit/shtools/main/basic/python.sh && bash ./python-install.sh && hash -r
-
-## 11 Redis 官方最新稳定版（Debian 13+ / Ubuntu 24+；root；默认仅本机 127.0.0.1:6379）
-wget --https-only -O redis-install.sh https://raw.githubusercontent.com/BLOSEregedit/shtools/main/basic/redis.sh && bash ./redis-install.sh
 
 ------------------------    02 oneClick 脚本    ----------------------------
 
@@ -61,7 +72,7 @@ wget https://raw.githubusercontent.com/BLOSEregedit/shtools/main/oneclick/BBRv3-
 
 
 ***********************    03 预热专用脚本（已归档）    ***********************
-## 注：PreHeat（preHeat/）已于 2026-12-18 正式归档，演进的最新版本程序平台为 WarmFleet；以下脚本仅留档保留。
+## 注：PreHeat 项目已于 2026-12-18 正式归档，演进平台为 WarmFleet；以下脚本仅保留留档。
 
 ## 00 BBRv3
 wget https://raw.githubusercontent.com/BLOSEregedit/shtools/main/basic/BBRv3.sh && chmod +x BBRv3.sh && ./BBRv3.sh
@@ -70,8 +81,8 @@ wget https://raw.githubusercontent.com/BLOSEregedit/shtools/main/basic/BBRv3.sh 
 wget https://raw.githubusercontent.com/BLOSEregedit/shtools/refs/heads/main/preHeat/mongo-preHeat.sh && chmod +x mongo-preHeat.sh && ./mongo-preHeat.sh
 
 
------------------    04 SuperCachePrep 专属脚本（已归档）    --------------------------
-## 注：SuperCachePrep（scp/）已于 2026-12-18 正式归档，演进的最新版本程序平台为 WarmFleet；以下脚本仅留档保留。
+-----------------    04 SuperCachePrep 专属脚本（已归档）    ------------------
+## 注：SuperCachePrep 项目已于 2026-12-18 正式归档，演进平台为 WarmFleet；以下脚本仅保留留档。
 
 ## 00 BBRv3
 wget https://raw.githubusercontent.com/BLOSEregedit/shtools/main/basic/BBRv3.sh && chmod +x BBRv3.sh && ./BBRv3.sh
