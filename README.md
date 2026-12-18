@@ -6,15 +6,20 @@
 
 ## 脚本矩阵
 
-### 1. 系统基建与网络
+### 1. 网络诊断与系统基建
 
-- **`basic/tools.sh`**（兼容入口 `basic/curl-mtr-dig.sh`）：通过发行版官方源安装纯服务器部署与排障工具（`curl`、`mtr-tiny`、`dnsutils`、`jq`、`rsync`、`htop`、`nload`、`screen`、`tmux`、`unzip`、`sqlite3`、`aria2`）。
-- **`basic/bbr.sh`**（兼容入口 `basic/BBRv3.sh`）：面向 `amd64` 服务器，按 CPU 指令集级别通过 XanMod 官方 HTTPS 源安装 `linux-xanmod-x64v1..v4`，写入独立 `/etc/sysctl.d/99-shtools-bbr.conf`（不覆盖 `/etc/sysctl.conf`）。默认不自动重启，显式传入 `--reboot` 才在安装完成后重启。
+- **`basic/mirror.sh`**：将 Debian 13+ / Ubuntu 24+ 系统基础源统一收敛为标准 DEB822 格式（自动区分 Ubuntu `amd64` 与 `arm64` 的 `ubuntu-ports`），默认切换为操作系统官方原版源（`official`），可选国内镜像（`tuna` 清华、`ustc` 中科大、`aliyun` 阿里云、`tencent` 腾讯云，仅建议国内服务器）。仅修改系统基础源，不改动第三方组件源；修改前自动备份，`apt-get update` 失败时自动回滚。
+- **`basic/tools.sh`**（兼容入口 `basic/curl-mtr-dig.sh`）：通过发行版官方源按需安装 CDN 与网络链路诊断工具（`curl`、`wget`、`mtr`、`dig`、`openssl`、`whois`、`nc`、`tcpdump`、`jq`，可传参单选，不传参默认全装）；日常服务器监控由 Beszel 承担，本包不包含资源监控组件。
+- **`basic/utils.sh`**：通过发行版官方源按需安装常用文件与本地数据工具（`unzip`、`rsync`、`sqlite3`，可传参单选，不传参默认全装）。
+- **`basic/bbr.sh`**（兼容入口 `basic/BBRv3.sh`）：面向 `amd64` 服务器，自动按 CPU 指令集级别通过 XanMod 官方 HTTPS 源安装适配内核（`x64v4` 自动映射 `x64v3`，`x64v1` 自动切 LTS 分支），写入独立 `/etc/sysctl.d/99-shtools-bbr.conf`（不覆盖 `/etc/sysctl.conf`）。默认不自动重启，显式传入 `--reboot` 才在安装完成后重启。
 
 ```bash
-sudo bash ./basic/tools.sh
-sudo bash ./basic/bbr.sh            # 默认不重启，适合组合命令
-sudo bash ./basic/bbr.sh --reboot   # 安装后自动重启生效
+sudo bash ./basic/mirror.sh              # 默认切回 Debian / Ubuntu 官方原版源
+sudo bash ./basic/mirror.sh tuna         # 仅国内服务器：切清华源（可选 ustc/aliyun/tencent）
+sudo bash ./basic/tools.sh curl wget mtr dig
+sudo bash ./basic/utils.sh unzip sqlite3
+sudo bash ./basic/bbr.sh                 # 默认不重启，适合组合命令
+sudo bash ./basic/bbr.sh --reboot        # 安装后自动重启生效
 ```
 
 ### 2. 容器与网关
@@ -34,7 +39,7 @@ sudo bash ./basic/caddy.sh
 - **`basic/pg.sh`**（兼容入口 `PG17.sh`、`PG18.sh`）：PGDG 官方源，支持 `17` / `18` / `19`（非交互必须指定版本，命令行参数优先于 `PG_VERSION`）。默认 `main` 集群、`5432` 端口、不开启远程访问。官方依据：https://www.postgresql.org/download/linux/debian/ 。
 - **`basic/redis.sh`**：`packages.redis.io/deb` 官方源，动态安装最新稳定版 `redis`、`redis-server`、`redis-tools`（排除 alpha / beta / rc / milestone），保持默认本机 `127.0.0.1:6379` 监听。官方依据：https://redis.io/docs/latest/operate/oss_and_stack/install/archive/install-redis/install-redis-on-linux/ 。
 - **`basic/mongo.sh`**（兼容入口 `basic/mongoDB.sh`）：MongoDB 官方源，支持社区版 `8.0`（默认 LTS）与 `7.0`（`MONGO_VERSION`），启用 `mongod` 服务并保持默认本机 `127.0.0.1:27017`。官方依据：https://www.mongodb.com/docs/manual/tutorial/install-mongodb-on-ubuntu/ 。
-- **`basic/mysql.sh`**：Oracle 官方 `repo.mysql.com` 签名源（全程无交互跳过 `mysql-apt-config` 弹窗），支持 `8.4`（默认 LTS）与 `innovation`（最新创新版，`MYSQL_VERSION`），保持默认 `127.0.0.1:3306`。官方依据：https://dev.mysql.com/doc/mysql-apt-repo-quick-guide/en/ 。
+- **`basic/mysql.sh`**：Oracle 官方 `repo.mysql.com` 签名源（全程无交互跳过 `mysql-apt-config` 弹窗），支持 `innovation`（默认最新 9.x）与 `8.4`（LTS，`MYSQL_VERSION`），保持默认 `127.0.0.1:3306`。官方依据：https://dev.mysql.com/doc/mysql-apt-repo-quick-guide/en/ 。
 - **`basic/couchbase.sh`**：Couchbase 官方源社区版 `couchbase-server-community`，支持 `8.0`（默认）与 `7.6`（`COUCHBASE_VERSION`），启用 `couchbase-server` 服务，通过 `8091` 端口完成初始化。官方依据：https://docs.couchbase.com/server/current/install/ubuntu-debian-install.html 。
 
 ```bash
@@ -44,15 +49,17 @@ sudo bash ./basic/redis.sh
 
 # 扩展数据库（省略参数默认装最新稳定大版本）
 sudo bash ./basic/mongo.sh          # 默认 8.0；可选 7.0
-sudo bash ./basic/mysql.sh          # 默认 8.4；可选 innovation
+sudo bash ./basic/mysql.sh          # 默认 innovation（最新 9.x）；可选 8.4
 sudo bash ./basic/couchbase.sh      # 默认 8.0；可选 7.6
 ```
 
 ### 4. 运行时（按需）
 
+- **`basic/go.sh`**：通过 `go.dev/dl/?mode=json` 查询官方最新稳定版（排除 beta / rc），下载对应架构（`amd64` / `arm64`）预编译包并严格校验官方 SHA256，安装至 `/usr/local/go` 并在 `/usr/local/bin/` 提供 `go` / `gofmt`；已是最新稳定版直接跳过，高于官方版本拒绝降级。官方依据：https://go.dev/doc/install 。
 - **`basic/python.sh`**：通过 Astral `uv` 获取最新稳定预编译 CPython 安装到 `/opt/shtools-python/`，在 `/usr/local/bin/` 提供 `python` / `python3` / `uv` / `uvx` 并备份原入口，不修改 `/usr/bin/python3`。官方依据：https://docs.astral.sh/uv/guides/install-python/ 。
 
 ```bash
+sudo bash ./basic/go.sh
 sudo bash ./basic/python.sh && hash -r
 ```
 

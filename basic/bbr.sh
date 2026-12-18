@@ -11,17 +11,23 @@ usage() {
     cat <<'EOF'
 用法：
   sudo bash ./bbr.sh
-  sudo bash ./bbr.sh --reboot   # 安装完成后自动重启切换内核
+  sudo bash ./bbr.sh --lts        # 安装 XanMod LTS 长期支持内核分支
+  sudo bash ./bbr.sh --reboot     # 安装完成后自动重启切换内核
   bash ./bbr.sh --help
 EOF
 }
 
 auto_reboot=0
+kernel_branch=main
 while [[ $# -gt 0 ]]; do
     case "$1" in
         -h|--help)
             usage
             exit 0
+            ;;
+        --lts)
+            kernel_branch=lts
+            shift
             ;;
         --reboot)
             auto_reboot=1
@@ -77,10 +83,26 @@ if [[ $level -eq 3 ]] && has_all_flags avx512f avx512bw avx512cd avx512dq avx512
 fi
 (( level > 0 )) || fail '当前 CPU 不支持 XanMod x64v1..x64v4。'
 
+# 按 XanMod 官方最新包策略映射：
+# 1. 官方不发布 x64v4 独立包，x64v4 CPU 统一使用 x64v3；
+# 2. x64v1 仅在 LTS 分支提供（linux-xanmod-lts-x64v1）。
+pkg_level=$level
+if (( pkg_level > 3 )); then
+    pkg_level=3
+fi
+if (( pkg_level == 1 )) && [[ $kernel_branch == main ]]; then
+    kernel_branch=lts
+fi
+if [[ $kernel_branch == lts ]]; then
+    package="linux-xanmod-lts-x64v${pkg_level}"
+else
+    package="linux-xanmod-x64v${pkg_level}"
+fi
+
 scratch=$(mktemp -d)
 trap 'rm -rf -- "$scratch"' EXIT
 source_file=/etc/apt/sources.list.d/xanmod-release.list
-key_file=/usr/share/keyrings/xanmod-archive-keyring.gpg
+key_file=/etc/apt/keyrings/xanmod-archive-keyring.gpg
 printf 'deb [arch=amd64 signed-by=%s] https://deb.xanmod.org releases main\n' \
     "$key_file" > "$scratch/xanmod-release.list"
 if [[ -e $source_file ]]; then
@@ -96,8 +118,8 @@ done
 export DEBIAN_FRONTEND=noninteractive
 apt_options=(-o DPkg::Lock::Timeout=300 -o Acquire::Retries=3
     -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold)
-printf '01 系统：%s；架构：%s；CPU 级别：x64v%s。安装依赖并配置 XanMod 官方源，不执行全系统升级。\n' \
-    "${PRETTY_NAME:-$ID $VERSION_ID}" "$arch" "$level"
+printf '01 系统：%s；架构：%s；CPU 级别：x64v%s（目标包：%s）。安装依赖并配置 XanMod 官方源，不执行全系统升级。\n' \
+    "${PRETTY_NAME:-$ID $VERSION_ID}" "$arch" "$level" "$package"
 apt-get "${apt_options[@]}" -o APT::Update::Error-Mode=any update
 apt-get "${apt_options[@]}" --no-remove -y install ca-certificates curl gnupg
 
@@ -109,11 +131,10 @@ if ! curl --proto '=https' --proto-redir '=https' -fsSL --retry 3 --connect-time
         || fail '下载 XanMod GPG 密钥失败（主地址和备用地址均不可用）。'
 fi
 gpg --batch --yes --dearmor -o "$scratch/xanmod.gpg" "$scratch/xanmod.asc"
-install -d -m 0755 /usr/share/keyrings /etc/apt/sources.list.d
+install -d -m 0755 /etc/apt/keyrings /etc/apt/sources.list.d
 install -m 0644 "$scratch/xanmod.gpg" "$key_file"
 install -m 0644 "$scratch/xanmod-release.list" "$source_file"
 
-package="linux-xanmod-x64v${level}"
 printf '02 从隔离官方索引核验 %s 候选包并下载。\n' "$package"
 chmod 0755 "$scratch"
 install -d -m 0755 "$scratch/lists"

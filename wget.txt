@@ -1,11 +1,17 @@
 ----------------------------------------------------------------------------
 ********************        01 basic 脚本       ******************
 
-## 01 服务器基础排障工具包（Debian 13+ / Ubuntu 24+；root；不锁 SSH、不做全系统 upgrade）
+## 00 更换系统基础 APT 源（Debian 13+ / Ubuntu 24+；root；默认 official 官方原版源，国内机可选 tuna/ustc/aliyun/tencent；失败自动回滚）
+wget --https-only -O mirror.sh https://raw.githubusercontent.com/BLOSEregedit/shtools/main/basic/mirror.sh && bash ./mirror.sh
+
+## 01 CDN 与网络链路诊断工具包（Debian 13+ / Ubuntu 24+；root；支持传参单选如 curl wget mtr dig，不传参默认全装）
 wget --https-only -O tools-install.sh https://raw.githubusercontent.com/BLOSEregedit/shtools/main/basic/tools.sh && bash ./tools-install.sh
 
 ## 01-compat curl-mtr-dig 兼容入口（薄包装，拉取并调用 basic/tools.sh）
 wget --https-only -O curl-mtr-dig.sh https://raw.githubusercontent.com/BLOSEregedit/shtools/main/basic/curl-mtr-dig.sh && bash ./curl-mtr-dig.sh
+
+## 01-utils 文件与本地数据工具包（Debian 13+ / Ubuntu 24+；root；unzip/rsync/sqlite3）
+wget --https-only -O utils-install.sh https://raw.githubusercontent.com/BLOSEregedit/shtools/main/basic/utils.sh && bash ./utils-install.sh
 
 ## 02 XanMod BBRv3 内核（Debian 13+ / Ubuntu 24+；amd64；root；默认不自动重启，加 --reboot 自动重启）
 wget --https-only -O bbr-install.sh https://raw.githubusercontent.com/BLOSEregedit/shtools/main/basic/bbr.sh && bash ./bbr-install.sh
@@ -38,13 +44,16 @@ wget --https-only -O mongo-install.sh https://raw.githubusercontent.com/BLOSEreg
 ## 07-compat mongoDB 兼容入口（薄包装，拉取并调用 basic/mongo.sh 8.0）
 wget --https-only -O mongoDB.sh https://raw.githubusercontent.com/BLOSEregedit/shtools/main/basic/mongoDB.sh && bash ./mongoDB.sh
 
-## 08 MySQL 8.4 / innovation 官方源（Debian 13+ / Ubuntu 24+；root；默认 8.4 LTS，可传参 innovation 或设 MYSQL_VERSION）
+## 08 MySQL innovation（最新 9.x）/ 8.4 官方源（Debian 13+ / Ubuntu 24+；root；默认 innovation，可传参 8.4 或设 MYSQL_VERSION）
 wget --https-only -O mysql-install.sh https://raw.githubusercontent.com/BLOSEregedit/shtools/main/basic/mysql.sh && bash ./mysql-install.sh
 
 ## 09 Couchbase 社区版 8.0 / 7.6 官方源（Debian 13+ / Ubuntu 24+；root；默认 8.0，可传参 7.6 或设 COUCHBASE_VERSION）
 wget --https-only -O couchbase-install.sh https://raw.githubusercontent.com/BLOSEregedit/shtools/main/basic/couchbase.sh && bash ./couchbase-install.sh
 
-## 10 Python 最新稳定版（uv 预编译；root；设置 python/python3 默认命令并输出版本）
+## 10 Go 官方最新稳定版（Debian 13+ / Ubuntu 24+；amd64/arm64；root；校验官方 SHA256，已是最新自动跳过）
+wget --https-only -O go-install.sh https://raw.githubusercontent.com/BLOSEregedit/shtools/main/basic/go.sh && bash ./go-install.sh
+
+## 11 Python 最新稳定版（uv 预编译；root；设置 python/python3 默认命令并输出版本）
 wget --https-only -O python-install.sh https://raw.githubusercontent.com/BLOSEregedit/shtools/main/basic/python.sh && bash ./python-install.sh && hash -r
 
 ------------------------    02 oneClick 脚本    ----------------------------

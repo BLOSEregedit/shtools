@@ -10,8 +10,8 @@ import tempfile
 ROOT = Path(__file__).resolve().parent.parent
 SCRATCH = ROOT / '.tmp' / 'tools-install-tests'
 EXPECTED_PACKAGES = [
-    'ca-certificates', 'curl', 'mtr-tiny', 'dnsutils', 'jq', 'rsync',
-    'htop', 'nload', 'screen', 'tmux', 'unzip', 'sqlite3', 'aria2',
+    'ca-certificates', 'curl', 'wget', 'mtr-tiny', 'dnsutils',
+    'openssl', 'whois', 'netcat-openbsd', 'tcpdump', 'jq',
 ]
 
 MOCK = r'''#!/usr/bin/env python3
@@ -49,25 +49,30 @@ elif name == 'curl':
     else:
         print('curl 8.11.0 (x86_64-pc-linux-gnu) libcurl/8.11.0')
 elif name == 'wget':
-    if scenario == 'wrapper-download-failed':
-        sys.exit(22)
-    out = Path(args[args.index('-O') + 1])
-    out.write_text('exit 23\n' if scenario == 'wrapper-child-failed'
-                   else 'printf done > "$TOOLS_TEST_ROOT/child-ran"\n')
+    if '-O' in args:
+        if scenario == 'wrapper-download-failed':
+            sys.exit(22)
+        out = Path(args[args.index('-O') + 1])
+        out.write_text('exit 23\n' if scenario == 'wrapper-child-failed'
+                       else 'printf done > "$TOOLS_TEST_ROOT/child-ran"\n')
+    else:
+        print('GNU Wget 1.24.5 built on linux-gnu.')
 elif name == 'mtr':
     if scenario == 'verify-failed':
         sys.exit(1)
     print('mtr 0.95')
 elif name == 'dig':
     print('DiG 9.20.4-Debian', file=sys.stderr)
+elif name == 'openssl':
+    print('OpenSSL 3.5.0 8 Apr 2025')
+elif name == 'whois':
+    print('Version 5.5.22')
+elif name == 'nc':
+    print('OpenBSD netcat')
+elif name == 'tcpdump':
+    print('tcpdump version 4.99.5')
 elif name == 'jq':
     print('jq-1.7.1')
-elif name == 'rsync':
-    print('rsync  version 3.3.0  protocol version 31')
-elif name == 'tmux':
-    print('tmux 3.5a')
-elif name == 'sqlite3':
-    print('3.46.1 2024-08-13 09:16:08')
 else:
     raise RuntimeError((name, args))
 '''
@@ -76,7 +81,7 @@ else:
 def prepare(root, scenario):
     bin_dir = root / 'bin'
     bin_dir.mkdir()
-    for name in ('uname', 'apt-get', 'curl', 'wget', 'mtr', 'dig', 'jq', 'rsync', 'tmux', 'sqlite3'):
+    for name in ('uname', 'apt-get', 'curl', 'wget', 'mtr', 'dig', 'openssl', 'whois', 'nc', 'tcpdump', 'jq'):
         command = bin_dir / name
         command.write_text(MOCK)
         command.chmod(0o755)
@@ -116,11 +121,11 @@ def main():
     wrapper = (ROOT / 'basic/curl-mtr-dig.sh').read_text()
 
     scenarios = [
-        'debian', 'ubuntu24', 'ubuntu26', 'help',
+        'debian', 'subset', 'ubuntu24', 'ubuntu26', 'help',
         'old-debian', 'old-ubuntu', 'other-os', 'no-linux', 'non-root',
         'argument', 'no-apt', 'update-failed', 'install-failed', 'verify-failed',
     ]
-    successes = {'debian', 'ubuntu24', 'ubuntu26', 'help'}
+    successes = {'debian', 'subset', 'ubuntu24', 'ubuntu26', 'help'}
 
     try:
         for scenario in scenarios:
@@ -129,7 +134,13 @@ def main():
                 env = prepare(root, scenario)
                 script = root / 'tools.sh'
                 script.write_text(adapt(source, root, scenario))
-                argv = ['--help'] if scenario == 'help' else (['extra'] if scenario == 'argument' else [])
+                argv = []
+                if scenario == 'help':
+                    argv = ['--help']
+                elif scenario == 'argument':
+                    argv = ['extra']
+                elif scenario == 'subset':
+                    argv = ['curl', 'wget', 'mtr', 'dig', 'curl']
                 result = subprocess.run(
                     ['bash', str(script)] + argv,
                     env=env,
@@ -148,11 +159,17 @@ def main():
                 elif scenario in successes:
                     install_calls = [c for c in calls if c[0] == 'apt-get' and 'install' in c]
                     assert len(install_calls) == 1, install_calls
-                    for pkg in EXPECTED_PACKAGES:
-                        assert pkg in install_calls[0], (pkg, install_calls[0])
                     assert '--no-remove' in install_calls[0]
-                    for cmd in ('curl', 'mtr', 'dig', 'jq', 'rsync', 'tmux', 'sqlite3'):
-                        assert any(c[0] == cmd for c in calls), (cmd, calls)
+                    if scenario == 'subset':
+                        for pkg in ('ca-certificates', 'curl', 'wget', 'mtr-tiny', 'dnsutils'):
+                            assert pkg in install_calls[0], (pkg, install_calls[0])
+                        for excluded in ('tcpdump', 'whois', 'jq', 'netcat-openbsd'):
+                            assert excluded not in install_calls[0], (excluded, install_calls[0])
+                    else:
+                        for pkg in EXPECTED_PACKAGES:
+                            assert pkg in install_calls[0], (pkg, install_calls[0])
+                        for cmd in ('curl', 'wget', 'mtr', 'dig', 'openssl', 'tcpdump', 'jq'):
+                            assert any(c[0] == cmd for c in calls), (cmd, calls)
                     assert '安装完成' in result.stdout
                 else:
                     assert '安装完成' not in result.stdout

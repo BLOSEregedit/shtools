@@ -4,8 +4,8 @@
 
 面向 Debian 13+、Ubuntu 24+ 生产服务器的纯部署初始化脚本合集（Bash + 官方签名 APT 源 / 官方预编译包），不面向服务器线上编译或开发环境，为后续静态前端一键命令生成器提供统一无交互入口。
 
-- 基建与网关：排障工具包（`tools.sh`）、XanMod BBRv3（`bbr.sh`）、Docker + Compose（`docker.sh`）、Caddy 2（`caddy.sh`）。
-- 数据库与运行时：PostgreSQL 17/18/19（`pg.sh`）、Redis（`redis.sh`）、MongoDB 8.0/7.0（`mongo.sh`）、MySQL 8.4/innovation（`mysql.sh`）、Couchbase 社区版 8.0/7.6（`couchbase.sh`）、Python + uv（`python.sh`）。
+- 基建与网关：系统 APT 换源（`mirror.sh`）、CDN 网络诊断包（`tools.sh`）、文件与本地数据工具（`utils.sh`）、XanMod BBRv3（`bbr.sh`）、Docker + Compose（`docker.sh`）、Caddy 2（`caddy.sh`）。
+- 数据库与运行时：PostgreSQL 17/18/19（`pg.sh`）、Redis（`redis.sh`）、MongoDB 8.0/7.0（`mongo.sh`）、MySQL 8.4/innovation（`mysql.sh`）、Couchbase 社区版 8.0/7.6（`couchbase.sh`）、Go（`go.sh`）、Python + uv（`python.sh`）。
 
 ## 核心目录结构
 

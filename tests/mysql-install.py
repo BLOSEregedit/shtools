@@ -268,7 +268,7 @@ for scenario in ('debian', 'ubuntu24', 'repeat', 'conflict-mysql-84-for-innovati
         print(f'PASS mysql innovation: {scenario}')
 
 cli_cases = [
-    ('non-interactive-default', [], {}, '8.4', True),
+    ('non-interactive-default', [], {}, 'innovation', True),
     ('flag-space', ['--version', 'innovation'], {}, 'innovation', True),
     ('flag-equals', ['--version=8.4'], {}, '8.4', True),
     ('env-only', [], {'MYSQL_VERSION': 'innovation'}, 'innovation', True),
@@ -304,9 +304,9 @@ for name, argv, extra_env, channel, expected_ok in cli_cases:
         print(f'PASS mysql cli: {name}')
 
 for name, user_input, channel, expected_ok in [
-    ('tty-enter-default', '\n', '8.4', True),
-    ('tty-select-innovation', 'innovation\n', 'innovation', True),
-    ('tty-invalid', '8.0\n', '8.4', False),
+    ('tty-enter-default', '\n', 'innovation', True),
+    ('tty-select-8.4', '8.4\n', '8.4', True),
+    ('tty-invalid', '8.0\n', 'innovation', False),
 ]:
     with tempfile.TemporaryDirectory(dir=SCRATCH) as directory:
         root = Path(directory)

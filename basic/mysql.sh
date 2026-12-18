@@ -14,14 +14,14 @@ usage() {
   sudo bash ./mysql.sh [8.4|innovation]
   sudo bash ./mysql.sh --version <8.4|innovation>
   sudo MYSQL_VERSION=<8.4|innovation> bash ./mysql.sh
-  sudo bash ./mysql.sh              # 交互终端提示选择（回车默认 8.4），非交互默认 8.4
+  sudo bash ./mysql.sh              # 交互终端提示选择（回车默认 innovation），非交互默认 innovation
 EOF
 }
 
 validate_channel() {
     case "$1" in
         8.4|innovation) return 0 ;;
-        *) fail "不支持的 MySQL 版本通道：${1:-空}；仅支持 8.4（默认 LTS）或 innovation。" ;;
+        *) fail "不支持的 MySQL 版本通道：${1:-空}；仅支持 innovation（默认最新）或 8.4（LTS）。" ;;
     esac
 }
 
@@ -82,12 +82,12 @@ command -v apt-get >/dev/null || fail '未找到 APT。'
 
 if [[ -z $MYSQL_CHANNEL ]]; then
     if [[ -t 0 ]]; then
-        printf '请选择要安装的 MySQL 通道（8.4 / innovation，直接回车默认 8.4）：'
+        printf '请选择要安装的 MySQL 通道（innovation / 8.4，直接回车默认 innovation）：'
         IFS= read -r choice || fail '未读取到版本选择。'
-        MYSQL_CHANNEL=${choice:-8.4}
+        MYSQL_CHANNEL=${choice:-innovation}
         validate_channel "$MYSQL_CHANNEL"
     else
-        MYSQL_CHANNEL=8.4
+        MYSQL_CHANNEL=innovation
     fi
 fi
 readonly MYSQL_CHANNEL

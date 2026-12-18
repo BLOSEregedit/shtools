@@ -161,7 +161,7 @@ def prepare(root, scenario):
     if scenario == 'custom-source':
         (root / 'etc/apt/sources.list.d/xanmod-release.list').write_text('deb http://deb.xanmod.org releases main\n')
     if scenario == 'repeat':
-        key_path = root / 'keyrings/xanmod-archive-keyring.gpg'
+        key_path = root / 'etc/apt/keyrings/xanmod-archive-keyring.gpg'
         (root / 'etc/apt/sources.list.d/xanmod-release.list').write_text(
             f'deb [arch=amd64 signed-by={key_path}] https://deb.xanmod.org releases main\n'
         )
@@ -191,7 +191,7 @@ def main():
     wrapper = (ROOT / 'basic/BBRv3.sh').read_text()
 
     scenarios = [
-        'debian-v3', 'debian-v1', 'debian-v2', 'debian-v4', 'ubuntu24', 'ubuntu26',
+        'debian-v3', 'debian-v1', 'debian-v2', 'debian-v4', 'lts', 'ubuntu24', 'ubuntu26',
         'key-fallback', 'sysctl-nonzero', 'reboot', 'repeat', 'help',
         'old-debian', 'old-ubuntu', 'other-os', 'no-linux', 'non-root', 'no-systemd',
         'arm64', 'cpu-unsupported', 'argument', 'custom-source', 'duplicate-source',
@@ -199,7 +199,7 @@ def main():
         'cache-failed', 'candidate-none', 'candidate-empty', 'download-failed',
         'missing-archive', 'install-failed', 'wrong-installed',
     ]
-    successes = set(scenarios[:11])
+    successes = set(scenarios[:12])
     gate_failures = {
         'old-debian', 'old-ubuntu', 'other-os', 'no-linux', 'non-root', 'no-systemd',
         'arm64', 'cpu-unsupported', 'argument', 'custom-source', 'duplicate-source',
@@ -215,6 +215,8 @@ def main():
                 argv = []
                 if scenario == 'help':
                     argv = ['--help']
+                elif scenario == 'lts':
+                    argv = ['--lts']
                 elif scenario == 'reboot':
                     argv = ['--reboot']
                 elif scenario == 'argument':
@@ -236,12 +238,12 @@ def main():
                     assert '用法' in result.stdout
                     assert not calls
                 elif scenario in successes:
-                    expected_level = {
-                        'debian-v1': '1',
-                        'debian-v2': '2',
-                        'debian-v4': '4',
-                    }.get(scenario, '3')
-                    expected_pkg = f'linux-xanmod-x64v{expected_level}'
+                    expected_pkg = {
+                        'debian-v1': 'linux-xanmod-lts-x64v1',
+                        'debian-v2': 'linux-xanmod-x64v2',
+                        'debian-v4': 'linux-xanmod-x64v3',
+                        'lts': 'linux-xanmod-lts-x64v3',
+                    }.get(scenario, 'linux-xanmod-x64v3')
                     source_cfg = (root / 'etc/apt/sources.list.d/xanmod-release.list').read_text()
                     assert 'arch=amd64' in source_cfg and 'https://deb.xanmod.org releases main' in source_cfg, source_cfg
                     assert any(c[0] == 'apt-cache' and c[-1] == expected_pkg for c in calls), (expected_pkg, calls)
