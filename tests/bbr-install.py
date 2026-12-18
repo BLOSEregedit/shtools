@@ -44,7 +44,7 @@ elif name == 'curl':
     url = next((a for a in args if a.startswith('https://')), '')
     if scenario == 'wrapper-download-failed':
         sys.exit(22)
-    if scenario == 'key-fallback' and 'gitlab.com' in url:
+    if scenario == 'key-fallback' and 'keyserver.ubuntu.com' in url:
         sys.exit(22)
     if scenario == 'key-both-failed':
         sys.exit(22)
@@ -254,8 +254,8 @@ def main():
                     assert '安装完成' in result.stdout
                     if scenario == 'key-fallback':
                         curl_urls = [a for c in calls if c[0] == 'curl' for a in c if a.startswith('https://')]
+                        assert any('keyserver.ubuntu.com' in u and 'D38D7D1DA1349567ADED882D86F7D09EE734E623' in u for u in curl_urls)
                         assert 'https://dl.xanmod.org/archive.key' in curl_urls
-                        assert 'https://gitlab.com/afrd.gpg' in curl_urls
                     if scenario == 'sysctl-nonzero':
                         assert '重启切换内核后生效' in result.stdout
                     if scenario == 'reboot':

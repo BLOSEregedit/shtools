@@ -123,9 +123,11 @@ printf '01 系统：%s；架构：%s；CPU 级别：x64v%s（目标包：%s）�
 apt-get "${apt_options[@]}" -o APT::Update::Error-Mode=any update
 apt-get "${apt_options[@]}" --no-remove -y install ca-certificates curl gnupg
 
-if ! curl --proto '=https' --proto-redir '=https' -fsSL --connect-timeout 15 --max-time 30 \
-    https://gitlab.com/afrd.gpg -o "$scratch/xanmod.asc"; then
-    printf '主密钥地址下载失败，尝试备用地址...\n'
+# 优先按 XanMod 官方 40 位指纹从 Ubuntu 公钥服务器拉取，避免云机房 IP 触发 GitLab 429 限流；失败回退官方直链。
+if ! curl --proto '=https' --proto-redir '=https' -fsSL --retry 2 --connect-timeout 15 --max-time 30 \
+    'https://keyserver.ubuntu.com/pks/lookup?op=get&search=0xD38D7D1DA1349567ADED882D86F7D09EE734E623' \
+    -o "$scratch/xanmod.asc"; then
+    printf '主密钥地址下载失败，尝试官方备用地址...\n'
     curl --proto '=https' --proto-redir '=https' -fsSL --connect-timeout 15 --max-time 30 \
         https://dl.xanmod.org/archive.key -o "$scratch/xanmod.asc" \
         || fail '下载 XanMod GPG 密钥失败（主地址和备用地址均不可用）。'
