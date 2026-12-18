@@ -1,6 +1,6 @@
 # shtools
 
-服务器脚本合集：`basic/` 为单组件脚本，`oneclick/` 为组合入口，`preHeat/` 与 `scp/` 为专用部署。命令索引见 `wget.txt`，进度和验证边界见 `ROADMAP.md`。
+服务器脚本合集：`basic/` 为单组件脚本，`oneclick/` 为组合入口，`preHeat/`（PreHeat）与 `scp/`（SuperCachePrep）为历史专用部署（均已于 2026-12-18 正式归档，演进平台为 `WarmFleet`，既有脚本仅保留留档）。命令索引见 `wget.txt`，进度和验证边界见 `ROADMAP.md`。
 
 ## Docker Engine + Docker Compose 官方稳定版
 
@@ -42,15 +42,21 @@ GitHub 下载入口见 `wget.txt`。下载命令直接在当前目录保存并�
 
 安装失败会返回非零状态；已完成的系统升级不会自动回滚。源不可用、签名失败、架构无包、配置校验失败或服务启动失败时，按输出排查，不会退回系统旧版 Caddy。端口占用也可能导致默认服务启动失败。
 
-## PostgreSQL 17 / 18 官方稳定版
+## PostgreSQL 17 / 18 / 19 官方稳定版
 
-`basic/PG17.sh` 和 `basic/PG18.sh` 是可单独下载执行的脚本，分别安装对应大版本的最新稳定补丁及客户端，固定大版本，不使用跟随新大版本的 `postgresql` 元包。适用系统与权限要求同上；PGDG 必须仍支持实际发行版代号和架构。
+`basic/pg.sh` 为统一安装入口，支持 PostgreSQL `17`、`18`、`19`，固定所选大版本并安装官方源中该大版本的最新稳定补丁及客户端，不使用跟随新大版本的 `postgresql` 元包。适用系统与权限要求同上；PGDG 必须仍支持实际发行版代号和架构。
 
 ```bash
-sudo bash ./basic/PG17.sh
-# 需要 PostgreSQL 18 的另一台机器使用：
-sudo bash ./basic/PG18.sh
+# 推荐：参数或环境变量无交互指定版本（适配命令生成器与自动化）
+sudo bash ./basic/pg.sh 19
+sudo bash ./basic/pg.sh --version 18
+sudo PG_VERSION=17 bash ./basic/pg.sh
+
+# 交互终端下不传参数时，脚本会提示选择 17 / 18 / 19
+sudo bash ./basic/pg.sh
 ```
+
+命令行参数优先于 `PG_VERSION` 环境变量；非交互环境（无 TTY）未指定版本时直接报错退出，避免误装。原有的 `basic/PG17.sh` 和 `basic/PG18.sh` 保留为薄包装入口，分别下载并调用 `basic/pg.sh 17` / `18`，兼容既有下载命令。
 
 脚本更新 APT 索引、安装基础依赖、配置 PGDG 官方签名源；从隔离的官方索引下载指定版本的服务端和客户端包，再安装依赖。不会执行全系统 `upgrade`。APT 包安装可能重启已有同大版本数据库，重复执行需安排维护窗口。
 
@@ -59,6 +65,18 @@ sudo bash ./basic/PG18.sh
 只用于空机器，或同大版本默认集群的重复安装/补丁更新。检测到另一大版本服务端、跟随大版本的元包、非默认集群/端口或冲突的 PGDG 源时停止；不删除集群、不跨大版本升级、不自动降级。不要在同一台机器上依次执行两个脚本。源不可用、签名或依赖失败时中止，不回退到 Debian 自带旧包；已完成的包和源配置修改不会自动回滚。自定义或停止自动启动的集群需要人工处理。
 
 官方依据：https://www.postgresql.org/download/linux/debian/ 。仓库支持和包版本在执行时核对，模拟测试不等于目标系统实机安装验证。
+
+## Redis 官方稳定版
+
+`basic/redis.sh` 面向使用 systemd 的 Debian 13+、Ubuntu 24+ 服务器，以 root 执行。配置 Redis 官方签名 APT 源（`packages.redis.io/deb`），每次从隔离的官方索引动态选择最新稳定版 `redis`、`redis-server` 和 `redis-tools`，排除 alpha/beta/rc/milestone 预发行版本，不固定大版本或补丁版本。
+
+```bash
+sudo bash ./basic/redis.sh
+```
+
+脚本不执行全系统升级，不自动卸载冲突服务（检测到 `valkey-server`、`redis-stack-server`、不同的 `redis.list` 或重复 `packages.redis.io` 源时中止交由人工核对），已安装版本高于候选时不自动降级。安装后启用并校验 `redis-server` 服务、`redis-cli ping` 返回 `PONG` 以及运行版本与安装包一致。默认配置文件为 `/etc/redis/redis.conf`，保持官方默认仅本机监听（`127.0.0.1:6379`），不开启远程访问，不修改认证密码或防火墙。
+
+官方依据：https://redis.io/docs/latest/operate/oss_and_stack/install/archive/install-redis/install-redis-on-linux/ 。
 
 ## Python 最新稳定版（uv 预编译安装）
 
@@ -86,11 +104,14 @@ bash -n basic/docker-compose.sh
 python3 tests/docker-install.py
 bash -n basic/caddy.sh
 bash tests/caddy-candidate.sh
+bash -n basic/pg.sh
 bash -n basic/PG17.sh
 bash -n basic/PG18.sh
 python3 tests/pg-install.py
 bash -n basic/python.sh
 python3 tests/python-install.py
+bash -n basic/redis.sh
+python3 tests/redis-install.py
 ```
 
 完整安装与开机启动行为需要在对应 Linux 虚拟机验证，不能在开发用 macOS 上运行安装脚本。

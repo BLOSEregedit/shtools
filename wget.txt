@@ -21,14 +21,20 @@ wget https://raw.githubusercontent.com/BLOSEregedit/shtools/main/basic/BBRv3.sh 
 wget --https-only -O caddy-install.sh https://raw.githubusercontent.com/BLOSEregedit/shtools/main/basic/caddy.sh && bash ./caddy-install.sh
 
 
-## 07 PostgreSQL 17 官方最新稳定补丁（Debian 13+ / Ubuntu 24+；root；默认集群）
+## 07 PostgreSQL 17 / 18 / 19 统一入口（Debian 13+ / Ubuntu 24+；root；传参 17/18/19 或设 PG_VERSION，交互终端可不传参手选）
+wget --https-only -O pg.sh https://raw.githubusercontent.com/BLOSEregedit/shtools/main/basic/pg.sh && bash ./pg.sh 19
+
+## 08 PostgreSQL 17 兼容入口（薄包装，拉取并调用 basic/pg.sh 17）
 wget --https-only -O PG17.sh https://raw.githubusercontent.com/BLOSEregedit/shtools/main/basic/PG17.sh && bash ./PG17.sh
 
-## 08 PostgreSQL 18 官方最新稳定补丁（与 PG17 二选一，不用于大版本升级）
+## 09 PostgreSQL 18 兼容入口（薄包装，拉取并调用 basic/pg.sh 18；与 17/19 三选一，不用于大版本升级）
 wget --https-only -O PG18.sh https://raw.githubusercontent.com/BLOSEregedit/shtools/main/basic/PG18.sh && bash ./PG18.sh
 
-## 09 Python 最新稳定版（uv 预编译；root；设置 python/python3 默认命令并输出版本）
+## 10 Python 最新稳定版（uv 预编译；root；设置 python/python3 默认命令并输出版本）
 wget --https-only -O python-install.sh https://raw.githubusercontent.com/BLOSEregedit/shtools/main/basic/python.sh && bash ./python-install.sh && hash -r
+
+## 11 Redis 官方最新稳定版（Debian 13+ / Ubuntu 24+；root；默认仅本机 127.0.0.1:6379）
+wget --https-only -O redis-install.sh https://raw.githubusercontent.com/BLOSEregedit/shtools/main/basic/redis.sh && bash ./redis-install.sh
 
 ------------------------    02 oneClick 脚本    ----------------------------
 
@@ -54,7 +60,8 @@ wget https://raw.githubusercontent.com/BLOSEregedit/shtools/main/oneclick/BBRv3-
 wget https://raw.githubusercontent.com/BLOSEregedit/shtools/main/oneclick/BBRv3-compose.sh && chmod +x BBRv3-compose.sh && ./BBRv3-compose.sh
 
 
-***********************    03 预热专用脚本    ***********************
+***********************    03 预热专用脚本（已归档）    ***********************
+## 注：PreHeat（preHeat/）已于 2026-12-18 正式归档，演进的最新版本程序平台为 WarmFleet；以下脚本仅留档保留。
 
 ## 00 BBRv3
 wget https://raw.githubusercontent.com/BLOSEregedit/shtools/main/basic/BBRv3.sh && chmod +x BBRv3.sh && ./BBRv3.sh
@@ -63,7 +70,8 @@ wget https://raw.githubusercontent.com/BLOSEregedit/shtools/main/basic/BBRv3.sh 
 wget https://raw.githubusercontent.com/BLOSEregedit/shtools/refs/heads/main/preHeat/mongo-preHeat.sh && chmod +x mongo-preHeat.sh && ./mongo-preHeat.sh
 
 
------------------    04 SuperCachePrep 专属脚本    --------------------------
+-----------------    04 SuperCachePrep 专属脚本（已归档）    --------------------------
+## 注：SuperCachePrep（scp/）已于 2026-12-18 正式归档，演进的最新版本程序平台为 WarmFleet；以下脚本仅留档保留。
 
 ## 00 BBRv3
 wget https://raw.githubusercontent.com/BLOSEregedit/shtools/main/basic/BBRv3.sh && chmod +x BBRv3.sh && ./BBRv3.sh
