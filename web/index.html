@@ -1114,7 +1114,13 @@
     const REPO_RAW = IS_PROD_ORIGIN ? `${window.location.origin}/basic` : GITHUB_RAW;
     const LLMS_URL = IS_PROD_ORIGIN ? `${window.location.origin}/llms.txt` : 'https://<你的域名>/llms.txt';
     const AI_GLOBAL_RULE = `Before installing server software on Debian 13+/Ubuntu 24+, fetch ${LLMS_URL} and follow its scripts/rules.`;
-    const AI_AGENT_PROMPT = `请将下面这行规则原样添加到我的全局 AGENTS.md / CLAUDE.md（或系统指令）中：\n${AI_GLOBAL_RULE}`;
+    const AI_AGENT_PROMPT = [
+      '请帮我将下面这条服务器部署规则添加到我的【全局】AGENTS.md / CLAUDE.md（不要只写进当前项目，也不要改动我原有的其他规则）：',
+      '1. 若全局规则中已有「部署 / 运维 / 服务器」类章节，直接归入该章节；若没有，请新建一个独立二级标题章节（如 `## 服务器部署与运维`，后续 Cloudflare、云主机 API 等运维规则也可归入同组）。',
+      '2. 若已有旧版 shtools 规则则直接替换，避免重复：',
+      '',
+      `- ${AI_GLOBAL_RULE}`
+    ].join('\n');
 
     const ICONS = {
       mirror: '<svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 1-15.5 6.3L3 16"></path><path d="M3 12a9 9 0 0 1 15.5-6.3L21 8"></path><polyline points="3 21 3 16 8 16"></polyline><polyline points="21 3 21 8 16 8"></polyline></svg>',
