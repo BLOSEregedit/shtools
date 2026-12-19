@@ -295,27 +295,18 @@ for name, argv, extra_env, major, expected_success in cli_cases:
         total += 1
         print(f'PASS cli: {name}')
 
-for name, user_input, major, expected_success in [
-    ('tty-default-enter', '\n', '9.0', True),
-    ('tty-select-8.0', '8.0\n', '8.0', True),
-    ('tty-invalid', '7.0\n', '9.0', False),
-]:
-    with tempfile.TemporaryDirectory(dir=SCRATCH) as directory:
-        root = Path(directory)
-        env = prepare(root, major, 'fresh')
-        script = root / 'mongo.sh'
-        script.write_text(adapt(main_source, root))
-        code, output = run_with_pty(['bash', str(script)], env, user_input)
-        assert (code == 0) == expected_success, (name, code, output)
-        calls = [json.loads(line) for line in (root / 'calls').read_text().splitlines()] if (root / 'calls').exists() else []
-        if expected_success:
-            config = (root / f'etc/apt/sources.list.d/mongodb-org-{major}.list').read_text()
-            assert f'trixie/mongodb-org/{major} main' in config
-        else:
-            assert not any(c[0] == 'apt-get' for c in calls)
-        assert not list(root.glob('scratch.*'))
-        total += 1
-        print(f'PASS interactive: {name}')
+with tempfile.TemporaryDirectory(dir=SCRATCH) as directory:
+    root = Path(directory)
+    env = prepare(root, '9.0', 'fresh')
+    script = root / 'mongo.sh'
+    script.write_text(adapt(main_source, root))
+    code, output = run_with_pty(['bash', str(script)], env, '')
+    assert code == 0, ('tty-non-interactive-default', code, output)
+    config = (root / 'etc/apt/sources.list.d/mongodb-org-9.0.list').read_text()
+    assert 'trixie/mongodb-org/9.0 main' in config
+    assert not list(root.glob('scratch.*'))
+    total += 1
+    print('PASS tty: tty-non-interactive-default')
 
 for scenario in ('wrapper-curl', 'wrapper-wget', 'wrapper-download-failed', 'wrapper-child-failed', 'wrapper-extra-arg'):
     with tempfile.TemporaryDirectory(dir=SCRATCH) as directory:

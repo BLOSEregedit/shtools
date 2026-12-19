@@ -182,7 +182,7 @@ cli_cases = [
     ('env-only', [], {'PG_VERSION': '17'}, 17, True),
     ('cli-overrides-env', ['19'], {'PG_VERSION': '17'}, 19, True),
     ('help', ['--help'], {}, 17, True),
-    ('non-interactive-missing', [], {}, 17, False),
+    ('default-latest', [], {}, 19, True),
     ('invalid-version', ['16'], {}, 17, False),
     ('invalid-env', [], {'PG_VERSION': '20'}, 17, False),
     ('unknown-flag', ['--foo'], {}, 17, False),
@@ -208,25 +208,18 @@ for name, argv, extra_env, major, expected_success in cli_cases:
         total += 1
         print(f'PASS cli: {name}')
 
-for name, user_input, major, expected_success in [
-    ('tty-select-19', '19\n', 19, True),
-    ('tty-invalid', '16\n', 17, False),
-]:
-    with tempfile.TemporaryDirectory(dir=SCRATCH) as directory:
-        root = Path(directory)
-        env = prepare(root, major, 'fresh')
-        script = root / 'pg.sh'
-        script.write_text(adapt(main_source, root))
-        code, output = run_with_pty(['bash', str(script)], env, user_input)
-        assert (code == 0) == expected_success, (name, code, output)
-        calls = (root / 'calls').read_text() if (root / 'calls').exists() else ''
-        if expected_success:
-            assert f'postgresql@{major}-main' in calls
-        else:
-            assert 'apt-get' not in calls
-        assert not list(root.glob('scratch.*'))
-        total += 1
-        print(f'PASS interactive: {name}')
+with tempfile.TemporaryDirectory(dir=SCRATCH) as directory:
+    root = Path(directory)
+    env = prepare(root, 19, 'fresh')
+    script = root / 'pg.sh'
+    script.write_text(adapt(main_source, root))
+    code, output = run_with_pty(['bash', str(script)], env, '')
+    assert code == 0, ('tty-non-interactive-default', code, output)
+    calls = (root / 'calls').read_text() if (root / 'calls').exists() else ''
+    assert 'postgresql@19-main' in calls
+    assert not list(root.glob('scratch.*'))
+    total += 1
+    print('PASS tty: tty-non-interactive-default')
 
 for major, wrapper_source in wrappers.items():
     for scenario in ('wrapper-curl', 'wrapper-wget', 'wrapper-download-failed', 'wrapper-child-failed', 'wrapper-extra-arg'):

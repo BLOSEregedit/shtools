@@ -10,10 +10,10 @@ trap 'printf "安装失败（第 %s 行）。已完成的包更新不会自动�
 usage() {
     cat <<'EOF'
 用法：
-  sudo bash ./pg.sh <17|18|19>
+  sudo bash ./pg.sh [17|18|19]
   sudo bash ./pg.sh --version <17|18|19>
   sudo PG_VERSION=<17|18|19> bash ./pg.sh
-  sudo bash ./pg.sh              # 仅在交互终端下提示选择版本
+  sudo bash ./pg.sh              # 默认安装最新稳定大版本 19（全程无交互）
 EOF
 }
 
@@ -80,14 +80,7 @@ esac
 command -v apt-get >/dev/null || fail '未找到 APT。'
 
 if [[ -z $PG_MAJOR ]]; then
-    if [[ -t 0 ]]; then
-        printf '请选择要安装的 PostgreSQL 大版本（17 / 18 / 19）：'
-        IFS= read -r choice || fail '未读取到版本选择。'
-        PG_MAJOR=$choice
-        validate_major "$PG_MAJOR"
-    else
-        fail '非交互环境必须通过参数（17、18、19）或 PG_VERSION 指定版本。'
-    fi
+    PG_MAJOR=19
 fi
 readonly PG_MAJOR
 

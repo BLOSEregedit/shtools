@@ -14,7 +14,7 @@ usage() {
   sudo bash ./mysql.sh [8.4|innovation]
   sudo bash ./mysql.sh --version <8.4|innovation>
   sudo MYSQL_VERSION=<8.4|innovation> bash ./mysql.sh
-  sudo bash ./mysql.sh              # 交互终端提示选择（回车默认 innovation），非交互默认 innovation
+  sudo bash ./mysql.sh              # 默认安装最新创新通道 innovation（全程无交互）
 EOF
 }
 
@@ -81,14 +81,7 @@ esac
 command -v apt-get >/dev/null || fail '未找到 APT。'
 
 if [[ -z $MYSQL_CHANNEL ]]; then
-    if [[ -t 0 ]]; then
-        printf '请选择要安装的 MySQL 通道（innovation / 8.4，直接回车默认 innovation）：'
-        IFS= read -r choice || fail '未读取到版本选择。'
-        MYSQL_CHANNEL=${choice:-innovation}
-        validate_channel "$MYSQL_CHANNEL"
-    else
-        MYSQL_CHANNEL=innovation
-    fi
+    MYSQL_CHANNEL=innovation
 fi
 readonly MYSQL_CHANNEL
 

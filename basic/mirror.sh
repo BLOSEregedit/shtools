@@ -14,7 +14,7 @@ usage() {
   sudo bash ./mirror.sh [official|tuna|ustc|aliyun|tencent]
   sudo bash ./mirror.sh --mirror <official|tuna|ustc|aliyun|tencent>
   sudo APT_MIRROR=<mirror> bash ./mirror.sh
-  sudo bash ./mirror.sh              # 交互终端提示选择（回车默认 official），非交互默认 official
+  sudo bash ./mirror.sh              # 默认切换为 official 官方原版源（全程无交互）
 
 可选源：
   official  Debian / Ubuntu 官方原版源（海外服务器首选，默认）
@@ -88,14 +88,7 @@ command -v apt-get >/dev/null || fail '未找到 APT。'
 command -v dpkg >/dev/null || fail '未找到 dpkg。'
 
 if [[ -z $MIRROR ]]; then
-    if [[ -t 0 ]]; then
-        printf '请选择系统 APT 源（official / tuna / ustc / aliyun / tencent，回车默认 official）：'
-        IFS= read -r choice || fail '未读取到镜像源选择。'
-        MIRROR=${choice:-official}
-        validate_mirror "$MIRROR"
-    else
-        MIRROR=official
-    fi
+    MIRROR=official
 fi
 readonly MIRROR
 

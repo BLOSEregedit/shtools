@@ -325,26 +325,16 @@ for name, argv, extra_env, major, expected_ok in cli_cases:
         total += 1
         print(f'PASS couchbase cli: {name}')
 
-for name, user_input, major, expected_ok in [
-    ('tty-enter-default', '\n', '8.0', True),
-    ('tty-select-7.6', '7.6\n', '7.6', True),
-    ('tty-invalid', '7.2\n', '8.0', False),
-]:
-    with tempfile.TemporaryDirectory(dir=SCRATCH) as directory:
-        root = Path(directory)
-        env = prepare(root, 'debian', major)
-        script = root / 'couchbase.sh'
-        script.write_text(adapt(source, root, 'debian'))
-        code, output = run_with_pty(['bash', str(script)], env, user_input)
-        assert (code == 0) == expected_ok, (name, code, output)
-        calls = [json.loads(line) for line in (root / 'calls').read_text().splitlines()] if (root / 'calls').exists() else []
-        if expected_ok:
-            expected_ver = '8.0.1-3800-1' if major == '8.0' else '7.6.6-6140-1'
-            assert expected_ver in output
-        else:
-            assert not any(c[0] == 'apt-get' for c in calls)
-        assert not list(root.glob('scratch.*'))
-        total += 1
-        print(f'PASS couchbase interactive: {name}')
+with tempfile.TemporaryDirectory(dir=SCRATCH) as directory:
+    root = Path(directory)
+    env = prepare(root, 'debian', '8.0')
+    script = root / 'couchbase.sh'
+    script.write_text(adapt(source, root, 'debian'))
+    code, output = run_with_pty(['bash', str(script)], env, '')
+    assert code == 0, ('tty-non-interactive-default', code, output)
+    assert '8.0.1-3800-1' in output
+    assert not list(root.glob('scratch.*'))
+    total += 1
+    print('PASS couchbase tty: tty-non-interactive-default')
 
 print(f'{total} 个隔离模拟场景通过；未进行 Linux 实机安装。')

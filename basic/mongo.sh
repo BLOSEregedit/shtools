@@ -13,7 +13,7 @@ usage() {
   sudo bash ./mongo.sh [9.0|8.0]
   sudo bash ./mongo.sh --version <9.0|8.0>
   sudo MONGO_VERSION=<9.0|8.0> bash ./mongo.sh
-  sudo bash ./mongo.sh              # 交互终端下提示选择（默认 9.0）；非交互环境默认安装 9.0
+  sudo bash ./mongo.sh              # 默认安装最新稳定大版本 9.0（全程无交互）
 EOF
 }
 
@@ -84,14 +84,7 @@ esac
 command -v apt-get >/dev/null || fail '未找到 APT。'
 
 if [[ -z $MONGO_MAJOR ]]; then
-    if [[ -t 0 ]]; then
-        printf '请选择要安装的 MongoDB 大版本（9.0 / 8.0，直接回车默认 9.0）：'
-        IFS= read -r choice || fail '未读取到版本选择。'
-        MONGO_MAJOR=${choice:-9.0}
-        validate_major "$MONGO_MAJOR"
-    else
-        MONGO_MAJOR=9.0
-    fi
+    MONGO_MAJOR=9.0
 fi
 readonly MONGO_MAJOR
 

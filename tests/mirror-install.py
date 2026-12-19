@@ -178,23 +178,17 @@ def main():
                 total += 1
                 print(f'PASS mirror: {name}')
 
-        for name, user_input, expected_ok, expected_uri in [
-            ('tty-default-enter', '\n', True, 'https://deb.debian.org/debian'),
-            ('tty-select-ustc', 'ustc\n', True, 'https://mirrors.ustc.edu.cn/debian'),
-            ('tty-invalid', 'nope\n', False, None),
-        ]:
-            with tempfile.TemporaryDirectory(dir=SCRATCH) as directory:
-                root = Path(directory)
-                env = prepare(root, 'debian')
-                script = root / 'mirror.sh'
-                script.write_text(adapt(source, root, 'debian'))
-                code, output = run_with_pty(['bash', str(script)], env, user_input)
-                assert (code == 0) == expected_ok, (name, code, output)
-                if expected_ok:
-                    content = (root / 'etc/apt/sources.list.d/debian.sources').read_text()
-                    assert f'URIs: {expected_uri}\n' in content, content
-                total += 1
-                print(f'PASS mirror interactive: {name}')
+        with tempfile.TemporaryDirectory(dir=SCRATCH) as directory:
+            root = Path(directory)
+            env = prepare(root, 'debian')
+            script = root / 'mirror.sh'
+            script.write_text(adapt(source, root, 'debian'))
+            code, output = run_with_pty(['bash', str(script)], env, '')
+            assert code == 0, ('tty-non-interactive-default', code, output)
+            content = (root / 'etc/apt/sources.list.d/debian.sources').read_text()
+            assert 'URIs: https://deb.debian.org/debian\n' in content, content
+            total += 1
+            print('PASS mirror tty: tty-non-interactive-default')
 
         print(f'{total} 个隔离模拟场景通过；未进行 Linux 实机换源。')
     finally:

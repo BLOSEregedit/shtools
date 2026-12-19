@@ -12,3 +12,6 @@
 # AI Working Artifacts & Local Config
 .tmp/
 .claude/settings.local.json
+
+# Static Site Build Output
+dist/

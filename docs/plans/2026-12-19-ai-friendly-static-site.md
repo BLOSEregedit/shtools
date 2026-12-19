@@ -1,6 +1,6 @@
 # shtools 人机双模静态站与 AI-First 无交互改造方案
 
-- 状态：已确认，待实施
+- 状态：已实施（待绑定 Cloudflare Pages 自定义域名上线）
 - 日期：2026-12-19
 - 适用范围：前端站点（`web/`）、公开脚本分发（`basic/`）、全部 13 个 Debian 13+ / Ubuntu 24+ 部署脚本
 
@@ -68,8 +68,7 @@ AI Agent（尤其是带 PTY 的 CLI Agent）执行脚本时，`[[ -t 0 ]]` 可�
 
 1. **移除全部 `read -r` 交互分支**：无论是否处于 TTY 终端，脚本一律非交互执行，绝不等待键盘输入。
 2. **明确参数与默认策略**：
-   - 有明确推荐默认值的脚本（`mirror.sh` 默认 `official`、`mongo.sh` 默认 `9.0`、`mysql.sh` 默认 `innovation`、`couchbase.sh` 默认 `8.0`）：未传参直接采用默认值并打印当前选定值。
-   - 强版本绑定脚本（`pg.sh`）：未传参时直接报错退出（或明确约定默认版本，改造前确认），绝不阻塞询问。
+   - 所有带版本／渠道参数的脚本均默认采用**最新大版本的稳定版**（`pg.sh` 默认 `19`、`mongo.sh` 默认 `9.0`、`mysql.sh` 默认 `innovation`、`couchbase.sh` 默认 `8.0`、`mirror.sh` 默认 `official`），未传参时直接执行，绝不阻塞询问。
 3. **底层工具全链路非交互**：保持 `DEBIAN_FRONTEND=noninteractive`、`NEEDRESTART_MODE=a`、`--force-confdef`、`--force-confold`、`psql -P pager=off` 等设置，确保任何子进程都不弹 TUI 或翻页器。
 4. **失败即停、原因清晰**：遇到系统版本不符、缺少权限、端口／包冲突、重复源、无稳定候选或降级风险时，立即以中文输出明确根因并以非 0 退出，便于 AI Agent 直接转述给用户。
 

@@ -14,7 +14,7 @@ usage() {
   sudo bash ./couchbase.sh [8.0|7.6]
   sudo bash ./couchbase.sh --version <8.0|7.6>
   sudo COUCHBASE_VERSION=<8.0|7.6> bash ./couchbase.sh
-  sudo bash ./couchbase.sh              # 交互终端提示选择（回车默认 8.0），非交互默认 8.0
+  sudo bash ./couchbase.sh              # 默认安装最新稳定大版本 8.0（全程无交互）
 EOF
 }
 
@@ -81,14 +81,7 @@ esac
 command -v apt-get >/dev/null || fail '未找到 APT。'
 
 if [[ -z $COUCHBASE_MAJOR ]]; then
-    if [[ -t 0 ]]; then
-        printf '请选择要安装的 Couchbase 社区版大版本（8.0 / 7.6，直接回车默认 8.0）：'
-        IFS= read -r choice || fail '未读取到版本选择。'
-        COUCHBASE_MAJOR=${choice:-8.0}
-        validate_major "$COUCHBASE_MAJOR"
-    else
-        COUCHBASE_MAJOR=8.0
-    fi
+    COUCHBASE_MAJOR=8.0
 fi
 readonly COUCHBASE_MAJOR
 

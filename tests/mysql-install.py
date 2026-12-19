@@ -316,27 +316,17 @@ for name, argv, extra_env, channel, expected_ok in cli_cases:
         total += 1
         print(f'PASS mysql cli: {name}')
 
-for name, user_input, channel, expected_ok in [
-    ('tty-enter-default', '\n', 'innovation', True),
-    ('tty-select-8.4', '8.4\n', '8.4', True),
-    ('tty-invalid', '8.0\n', 'innovation', False),
-]:
-    with tempfile.TemporaryDirectory(dir=SCRATCH) as directory:
-        root = Path(directory)
-        env = prepare(root, 'debian', channel)
-        script = root / 'mysql.sh'
-        script.write_text(adapt(source, root, 'debian'))
-        code, output = run_with_pty(['bash', str(script)], env, user_input)
-        assert (code == 0) == expected_ok, (name, code, output)
-        calls = [json.loads(line) for line in (root / 'calls').read_text().splitlines()] if (root / 'calls').exists() else []
-        if expected_ok:
-            config = (root / 'etc/apt/sources.list.d/mysql.list').read_text()
-            expected_comp = 'mysql-8.4-lts' if channel == '8.4' else 'mysql-innovation'
-            assert config.endswith(f' {expected_comp}\n'), config
-        else:
-            assert not any(c[0] == 'apt-get' for c in calls)
-        assert not list(root.glob('scratch.*'))
-        total += 1
-        print(f'PASS mysql interactive: {name}')
+with tempfile.TemporaryDirectory(dir=SCRATCH) as directory:
+    root = Path(directory)
+    env = prepare(root, 'debian', 'innovation')
+    script = root / 'mysql.sh'
+    script.write_text(adapt(source, root, 'debian'))
+    code, output = run_with_pty(['bash', str(script)], env, '')
+    assert code == 0, ('tty-non-interactive-default', code, output)
+    config = (root / 'etc/apt/sources.list.d/mysql.list').read_text()
+    assert config.endswith(' mysql-innovation\n'), config
+    assert not list(root.glob('scratch.*'))
+    total += 1
+    print('PASS mysql tty: tty-non-interactive-default')
 
 print(f'{total} 个隔离模拟场景通过；未进行 Linux 实机安装。')
