@@ -111,6 +111,7 @@ else
     apt-get "${apt_options[@]}" -o APT::Update::Error-Mode=any update
     apt-get "${apt_options[@]}" --no-remove -y install "${archives[@]}"
 fi
+apt-get "${apt_options[@]}" clean
 for ((i=0; i<${#packages[@]}; i++)); do
     [[ $(dpkg-query -W -f='${Version}' "${packages[i]}") == "${versions[i]}" ]] \
         || fail "安装版本与官方候选不一致：${packages[i]}"

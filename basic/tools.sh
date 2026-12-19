@@ -80,6 +80,7 @@ printf '01 系统：%s。按需安装 CDN 与网络诊断工具（%s），不执
     "${PRETTY_NAME:-$ID $VERSION_ID}" "${selected_tools[*]}"
 apt-get "${apt_options[@]}" -o APT::Update::Error-Mode=any update
 apt-get "${apt_options[@]}" --no-remove -y install "${packages[@]}"
+apt-get "${apt_options[@]}" clean
 
 printf '02 验证已选诊断命令。\n'
 for cmd in "${selected_tools[@]}"; do

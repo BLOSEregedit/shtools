@@ -198,6 +198,7 @@ else
     apt-get "${apt_options[@]}" -o APT::Update::Error-Mode=any update
     apt-get "${apt_options[@]}" --no-remove -y install "${archives[@]}"
 fi
+apt-get "${apt_options[@]}" clean
 
 printf '04 验证安装包版本与 systemd 服务状态。\n'
 installed=$(dpkg-query -W -f='${Version}' "$package")

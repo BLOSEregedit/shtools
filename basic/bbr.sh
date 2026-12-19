@@ -189,6 +189,7 @@ else
     [[ $(dpkg-query -W -f='${Version}' "$package" 2>/dev/null || true) == "$candidate" ]] \
         || fail "安装版本与官方候选不一致：$package"
 fi
+apt-get "${apt_options[@]}" clean
 
 printf '04 写入 BBR sysctl 配置。\n'
 sysctl_file=/etc/sysctl.d/99-shtools-bbr.conf

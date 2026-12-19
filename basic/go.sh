@@ -62,6 +62,7 @@ printf '01 系统：%s（%s）。更新索引并安装下载依赖（不执行�
     "${PRETTY_NAME:-$ID $VERSION_ID}" "$arch"
 apt-get "${apt_options[@]}" -o APT::Update::Error-Mode=any update
 apt-get "${apt_options[@]}" --no-remove -y install ca-certificates curl tar jq
+apt-get "${apt_options[@]}" clean
 
 printf '02 查询 go.dev 官方最新稳定版本。\n'
 curl --proto '=https' --proto-redir '=https' -fsSL --retry 3 --connect-timeout 20 --max-time 60 \

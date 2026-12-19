@@ -666,6 +666,92 @@
       color: #047857;
     }
 
+    /* AI Agent 接入卡片 */
+    .ai-bar {
+      margin-top: 18px;
+      padding: 18px 24px;
+      background: var(--vessel);
+      backdrop-filter: blur(22px) saturate(135%);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .ai-bar-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px 16px;
+    }
+
+    .ai-bar-title {
+      font-size: var(--text-body);
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    .ai-bar-desc {
+      font-size: var(--text-sm);
+      color: var(--ink-muted);
+    }
+
+    .ai-bar-main {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 12px;
+      align-items: center;
+    }
+
+    .ai-rule-box {
+      margin: 0;
+      padding: 11px 14px;
+      background: var(--inset);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-md);
+      font-family: var(--font-mono);
+      font-size: var(--text-sm);
+      color: var(--ink);
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+
+    .btn-ai-copy {
+      height: 40px;
+      padding: 0 16px;
+      border-radius: 10px;
+      border: 1px solid var(--accent-border);
+      background: var(--accent-soft);
+      color: var(--ink);
+      font-size: var(--text-sm);
+      font-weight: 600;
+      white-space: nowrap;
+      transition: background-color 150ms var(--ease), border-color 150ms var(--ease), color 150ms var(--ease);
+    }
+
+    .btn-ai-copy:hover {
+      border-color: var(--accent);
+      background: var(--row-active);
+    }
+
+    .btn-ai-copy.is-copied {
+      background: rgba(52, 211, 153, 0.2);
+      border-color: rgba(52, 211, 153, 0.5);
+      color: #a7f3d0;
+    }
+
+    html[data-theme="light"] .btn-ai-copy.is-copied {
+      background: rgba(16, 185, 129, 0.14);
+      border-color: rgba(16, 185, 129, 0.45);
+      color: #047857;
+    }
+
+    @media (max-width: 720px) {
+      .ai-bar-main { grid-template-columns: 1fr; }
+    }
+
     /* ============================================================
        View 2: 站点与工具（同级留白美学）
        ============================================================ */
@@ -956,10 +1042,6 @@
               <button type="button" data-val="root" aria-pressed="true">root</button>
               <button type="button" data-val="sudo" aria-pressed="false">sudo</button>
             </div>
-            <div class="mini-seg" role="group" aria-label="输出格式" id="opt-format">
-              <button type="button" data-val="oneliner" aria-pressed="true">单行</button>
-              <button type="button" data-val="multiline" aria-pressed="false">多行</button>
-            </div>
             <button type="button" class="text-btn" id="btn-download">下载 .sh</button>
             <button type="button" class="text-btn" id="btn-reset">清空</button>
           </div>
@@ -971,6 +1053,17 @@
         </div>
       </div>
     </div>
+
+    <section class="ai-bar" aria-label="AI Agent 接入">
+      <div class="ai-bar-head">
+        <span class="ai-bar-title">AI Agent 一键接入</span>
+        <span class="ai-bar-desc">复制发给任意 Agent（Claude / Codex / AGY / Kimi / Grok），让它写入全局 AGENTS.md</span>
+      </div>
+      <div class="ai-bar-main">
+        <pre class="ai-rule-box" id="ai-rule-output"></pre>
+        <button type="button" class="btn-ai-copy" id="btn-copy-ai">复制给 Agent</button>
+      </div>
+    </section>
   </main>
 
   <!-- View 2: 站点与工具 -->
@@ -1014,9 +1107,13 @@
 
   <script>
     const GITHUB_RAW = 'https://raw.githubusercontent.com/BLOSEregedit/shtools/main/basic';
-    const REPO_RAW = (window.location.protocol === 'https:' && window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1')
-      ? `${window.location.origin}/basic`
-      : GITHUB_RAW;
+    const IS_PROD_ORIGIN = window.location.protocol === 'https:'
+      && window.location.hostname !== 'localhost'
+      && window.location.hostname !== '127.0.0.1';
+    const REPO_RAW = IS_PROD_ORIGIN ? `${window.location.origin}/basic` : GITHUB_RAW;
+    const LLMS_URL = IS_PROD_ORIGIN ? `${window.location.origin}/llms.txt` : 'https://<你的域名>/llms.txt';
+    const AI_GLOBAL_RULE = `Before installing server software on Debian 13+/Ubuntu 24+, fetch ${LLMS_URL} and follow its scripts/rules.`;
+    const AI_AGENT_PROMPT = `请将下面这行规则原样添加到我的全局 AGENTS.md / CLAUDE.md（或系统指令）中：\n${AI_GLOBAL_RULE}`;
 
     const ICONS = {
       mirror: '<svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 1-15.5 6.3L3 16"></path><path d="M3 12a9 9 0 0 1 15.5-6.3L21 8"></path><polyline points="3 21 3 16 8 16"></polyline><polyline points="21 3 21 8 16 8"></polyline></svg>',
@@ -1184,8 +1281,7 @@
         utils: new Set()
       },
       downloader: 'curl',
-      privilege: 'root',
-      format: 'oneliner'
+      privilege: 'root'
     };
 
     const groupsRoot = document.getElementById('groups-root');
@@ -1195,6 +1291,8 @@
     const cmdOutputEl = document.getElementById('cmd-output');
     const cmdEmptyEl = document.getElementById('cmd-empty');
     const btnCopy = document.getElementById('btn-copy');
+    const btnCopyAi = document.getElementById('btn-copy-ai');
+    const aiRuleOutputEl = document.getElementById('ai-rule-output');
     const btnDownload = document.getElementById('btn-download');
     const btnReset = document.getElementById('btn-reset');
     const viewDeploy = document.getElementById('view-deploy');
@@ -1286,7 +1384,7 @@
     function buildCommandText(mode) {
       const items = getOrderedItems();
       if (!items.length) return '';
-      const fmt = mode || state.format;
+      const fmt = mode || 'oneliner';
       const sudo = state.privilege === 'sudo' ? 'sudo ' : '';
       const postHooks = [];
       const steps = items.map((item) => {
@@ -1303,11 +1401,6 @@
       });
       const outerSuffix = postHooks.length ? ` && ${postHooks.join(' && ')}` : '';
 
-      if (fmt === 'oneliner') {
-        const body = steps.map((s) => `${s.fetchCmd} && ${s.runCmd}`).join(' && ');
-        return `bash -c 'set -e; d=$(mktemp -d); trap "rm -rf -- \\"$d\\"" EXIT; ${body}'${outerSuffix}`;
-      }
-
       if (fmt === 'script') {
         const lines = ['#!/usr/bin/env bash', 'set -euo pipefail', 'd=$(mktemp -d)', 'trap \'rm -rf -- "$d"\' EXIT', ''];
         steps.forEach((s, i) => {
@@ -1319,15 +1412,8 @@
         return lines.join('\n').trimEnd();
       }
 
-      const lines = ['(', 'set -euo pipefail', 'd=$(mktemp -d)', 'trap \'rm -rf -- "$d"\' EXIT', ''];
-      steps.forEach((s, i) => {
-        lines.push(`# [${i + 1}/${steps.length}] ${s.item.name}`);
-        lines.push(s.fetchCmd);
-        lines.push(s.runCmd);
-        lines.push('');
-      });
-      lines.push(`)${outerSuffix}`);
-      return lines.join('\n');
+      const body = steps.map((s) => `${s.fetchCmd} && ${s.runCmd}`).join(' && ');
+      return `bash -c 'set -e; d=$(mktemp -d); trap "rm -rf -- \\"$d\\"" EXIT; ${body}'${outerSuffix}`;
     }
 
     function highlightCommand(text) {
@@ -1605,7 +1691,6 @@
 
     bindSegmented('opt-downloader', 'downloader');
     bindSegmented('opt-privilege', 'privilege');
-    bindSegmented('opt-format', 'format');
 
     let copyBtnTimer = null;
     btnCopy.addEventListener('click', () => {
@@ -1658,6 +1743,19 @@
 
     const savedTheme = (() => { try { return localStorage.getItem('shtools_theme'); } catch { return null; } })();
     applyTheme(savedTheme === 'light' ? 'light' : 'dark');
+
+    aiRuleOutputEl.textContent = AI_GLOBAL_RULE;
+    let copyAiTimer = null;
+    btnCopyAi.addEventListener('click', () => {
+      copyText(AI_AGENT_PROMPT, '已复制 AI 接入提示词，直接发给 Agent 即可');
+      btnCopyAi.textContent = '✓ 已复制';
+      btnCopyAi.classList.add('is-copied');
+      clearTimeout(copyAiTimer);
+      copyAiTimer = setTimeout(() => {
+        btnCopyAi.textContent = '复制给 Agent';
+        btnCopyAi.classList.remove('is-copied');
+      }, 1800);
+    });
 
     if (location.hash === '#hub') switchTab('hub');
     renderDeploy();

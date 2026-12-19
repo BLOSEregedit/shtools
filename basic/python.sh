@@ -37,6 +37,7 @@ apt_options=(-o DPkg::Lock::Timeout=300 -o Acquire::Retries=3
 printf '01 更新索引并安装下载依赖（不执行全系统 upgrade）。\n'
 apt-get "${apt_options[@]}" -o APT::Update::Error-Mode=any update
 apt-get "${apt_options[@]}" --no-remove -y install ca-certificates curl tar
+apt-get "${apt_options[@]}" clean
 
 printf '02 从 Astral 官方渠道获取最新稳定版 uv。\n'
 curl --proto '=https' --proto-redir '=https' -fsSL --retry 3 --connect-timeout 20 --max-time 180 \

@@ -70,6 +70,7 @@ printf '01 系统：%s。按需安装文件与本地数据工具（%s），不�
     "${PRETTY_NAME:-$ID $VERSION_ID}" "${selected_utils[*]}"
 apt-get "${apt_options[@]}" -o APT::Update::Error-Mode=any update
 apt-get "${apt_options[@]}" --no-remove -y install "${selected_utils[@]}"
+apt-get "${apt_options[@]}" clean
 
 printf '02 验证已选命令。\n'
 for cmd in "${selected_utils[@]}"; do

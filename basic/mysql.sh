@@ -207,6 +207,7 @@ else
     apt-get "${apt_options[@]}" -o APT::Update::Error-Mode=any update
     apt-get "${apt_options[@]}" --no-remove -y install "${archives[@]}"
 fi
+apt-get "${apt_options[@]}" clean
 
 printf '04 验证安装包版本、systemd 服务与实际运行版本。\n'
 for i in "${!packages[@]}"; do

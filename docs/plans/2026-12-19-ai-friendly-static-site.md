@@ -50,7 +50,7 @@
 
 - 将 `basic/*.sh` 随静态站点同域发布，减少对 `raw.githubusercontent.com` 的外部依赖与限流风险。
 - `web/index.html` 默认通过 `location.origin` 动态拼接当前域名下的 `/basic/*.sh`（本地 `file://` 打开时自动回退 GitHub Raw）。
-- 可选增强：通过 Cloudflare Pages Functions（十几行代码）对根路径 `/` 做内容协商 -- 浏览器访问返回 `web/index.html`，`Accept: text/markdown` 或 `curl` 访问直接返回 `/llms.txt`；同时提供 `/SKILL.md` 与一行团队 `AGENTS.md` / `CLAUDE.md` 接入片段。
+- 可选增强：通过 Cloudflare Pages Functions（`functions/index.js`）对根路径 `/` 做内容协商 -- 浏览器访问返回 `web/index.html`，`Accept: text/markdown` 或 `curl` 访问直接返回 `/llms.txt`；前端页面直接内置「AI Agent 一键接入」卡片，一键复制中文引导词 + 极简 20-token 英文路由句发给任意 Agent 写入全局 `AGENTS.md`，无需单独维护 Skill。
 
 ## 4. AI-First 彻底无交互规范（下一步脚本改造）
 
@@ -75,5 +75,5 @@ AI Agent（尤其是带 PTY 的 CLI Agent）执行脚本时，`[[ -t 0 ]]` 可�
 ## 5. 实施步骤建议
 
 1. **脚本去交互改造**：移除上述 5 个脚本的 `[[ -t 0 ]]` + `read -r` 交互分支，同步更新对应 `tests/*-install.py` 与 `README.md` 用法说明。
-2. **构建单一真源与双模产物**：新增 `manifest.json` 与生成／同步脚本，产出 `/llms.txt`、`/SKILL.md` 及统一的 Cloudflare Pages 发布目录（包含 `index.html`、`manifest.json`、`llms.txt`、`SKILL.md`、`basic/*.sh`）。
+2. **构建单一真源与双模产物**：新增 `web/manifest.json` 与 `scripts/build-site.py`，产出 `dist/` 发布目录（包含 `index.html`、`manifest.json`、`llms.txt`、`_headers`、`basic/*.sh`）。
 3. **上线与验证**：绑定 Cloudflare Pages 与自定义域名，关闭 AI Bots 拦截，使用 `curl` 与多家 AI Agent 实测抓取 `/llms.txt` 并执行部署命令。

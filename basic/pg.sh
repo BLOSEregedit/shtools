@@ -191,6 +191,7 @@ else
     apt-get "${apt_options[@]}" -o APT::Update::Error-Mode=any update
     apt-get "${apt_options[@]}" --no-remove -y -t "${codename}-pgdg" install "${packages[@]}"
 fi
+apt-get "${apt_options[@]}" clean
 [[ $(dpkg-query -W -f='${Version}' "$server_package") == "$server_version" ]] || fail '服务端包版本不一致。'
 [[ $(dpkg-query -W -f='${Version}' "$client_package") == "$client_version" ]] || fail '客户端包版本不一致。'
 [[ -f /etc/postgresql/$PG_MAJOR/main/postgresql.conf ]] || fail '未创建默认 main 集群，请检查 postgresql-common 配置。'
