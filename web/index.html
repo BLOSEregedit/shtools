@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>shtools · 服务器部署台</title>
+  <link rel="alternate" type="text/markdown" href="/llms.txt" title="AI Agent Instructions">
   <style>
     :root {
       color-scheme: dark;
@@ -681,10 +682,8 @@
 
     .ai-bar-head {
       display: flex;
-      align-items: center;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 8px 16px;
+      flex-direction: column;
+      gap: 4px;
     }
 
     .ai-bar-title {
@@ -694,7 +693,9 @@
     }
 
     .ai-bar-desc {
+      margin: 0;
       font-size: var(--text-sm);
+      line-height: 1.55;
       color: var(--ink-muted);
     }
 
@@ -1018,7 +1019,7 @@
     <div class="stage-head">
       <div>
         <h1 class="stage-title">一键部署</h1>
-        <p class="stage-note">全部走官方源最新稳定版；支持重复执行，低于最新自动更新，不自动降级。</p>
+        <p class="stage-note">完全官方源 · 默认最新稳定版（指定大版本即装该分支最新稳定版）· 任意使用与自由组合 · 重复执行自动跳过下载、跑完零残留。</p>
       </div>
     </div>
 
@@ -1056,8 +1057,8 @@
 
     <section class="ai-bar" aria-label="AI Agent 接入">
       <div class="ai-bar-head">
-        <span class="ai-bar-title">AI Agent 一键接入</span>
-        <span class="ai-bar-desc">复制发给任意 Agent（Claude / Codex / AGY / Kimi / Grok），让它写入全局 AGENTS.md</span>
+        <span class="ai-bar-title">已原生适配 AI Agent</span>
+        <p class="ai-bar-desc">一键复制下方提示词发给任意 Agent（Claude / Codex / AGY / Kimi / Grok）写入全局 AGENTS.md。之后做项目需要装本站已有服务时无需再提醒，Agent 会自动来查并按本平台脚本部署。</p>
       </div>
       <div class="ai-bar-main">
         <pre class="ai-rule-box" id="ai-rule-output"></pre>

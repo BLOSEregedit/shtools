@@ -50,7 +50,7 @@
 
 - 将 `basic/*.sh` 随静态站点同域发布，减少对 `raw.githubusercontent.com` 的外部依赖与限流风险。
 - `web/index.html` 默认通过 `location.origin` 动态拼接当前域名下的 `/basic/*.sh`（本地 `file://` 打开时自动回退 GitHub Raw）。
-- 可选增强：通过 Cloudflare Pages Functions（`functions/index.js`）对根路径 `/` 做内容协商 -- 浏览器访问返回 `web/index.html`，`Accept: text/markdown` 或 `curl` 访问直接返回 `/llms.txt`；前端页面直接内置「AI Agent 一键接入」卡片，一键复制中文引导词 + 极简 20-token 英文路由句发给任意 Agent 写入全局 `AGENTS.md`，无需单独维护 Skill。
+- 纯静态零额度设计：不启用 Cloudflare Pages Functions / Workers（彻底零请求额度消耗与账单风险）；在 `web/index.html` 的 `<head>` 中提供 `<link rel="alternate" type="text/markdown" href="/llms.txt">` 静态发现标签，并内置「已原生适配 AI Agent」卡片一键复制中文引导词 + 极简 20-token 英文路由句写入全局 `AGENTS.md`，无需单独维护 Skill。
 
 ## 4. AI-First 彻底无交互规范（下一步脚本改造）
 
