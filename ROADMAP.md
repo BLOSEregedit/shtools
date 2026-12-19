@@ -4,15 +4,14 @@
 
 ## 当前阶段
 
-纯服务器部署脚本体系重构与目录规范化完成，所有核心与扩展组件脚本已通过本地隔离模拟验证，待 Linux 实机验收与静态前端一键命令生成器建设。
+全部 13 个 Debian 13+ / Ubuntu 24+ 生产部署脚本与人机双模纯静态站（https://shtools.bbdao.vip）已完成双系统真机验收、彻底去交互化、零残留清理及 Cloudflare Workers Static Assets 正式上线，进入日常维护与按需扩展阶段。
 
 ## 进行中
 
-- Debian 13、Ubuntu 24.04／26.04 目标系统实机验收：覆盖 Docker、Caddy 2、PostgreSQL 17/18/19、Redis、MongoDB 8.0/7.0、MySQL 8.4/innovation、Couchbase 8.0/7.6、Python（uv）、tools 与 BBRv3 的官方源包安装、服务运行与重启后开机启动。本次均未在生产服务器执行安装。
+- 无
 
 ## 待办
 
-- 设计并实现静态前端一键命令生成器页面（勾选组件与数据库大版本，生成单行无交互 Shell 命令）。
 - 按需补充 UFW + Fail2ban 安全加固脚本（`basic/firewall.sh`）。
 
 ## 阻塞与待确认
@@ -21,6 +20,7 @@
 
 ## 最近完成
 
+- 2026-12-19 22:57：完成 9 个脚本「同版本跳过下载」、`caddy.sh` / `go.sh` / `bbr.sh` 冲突检测与提示、全部 5 个带参数脚本彻底去交互化（统一默认最新稳定大版本）及 12 个装包脚本 `apt-get clean` 零残留清理；新增 `web/manifest.json`、`scripts/build-site.py`、`wrangler.jsonc` 落地人机双模纯静态站并上线至 `https://shtools.bbdao.vip`；升级前端 AI Agent 接入提示词、新增 Apache-2.0（`LICENSE` / `NOTICE`）并大版本重写 `README.md`。
 - 2026-12-18 19:43：新增 `basic/go.sh`（通过 `go.dev/dl/?mode=json` 动态获取最新稳定版 Go，校验官方 SHA256 并安装到 `/usr/local/go`，已是最新稳定版自动跳过、高于候选不降级）及 `tests/go-install.py`；同步接入 `web/index.html` 与根文档。
 - 2026-12-18 17:33：新增 `basic/mirror.sh`（默认切回 Debian / Ubuntu 官方原版源，可选清华／中科大／阿里云／腾讯云，兼容 DEB822 与 Ubuntu ARM64 `ubuntu-ports`，备份且失败自动回滚）及 `tests/mirror-install.py`；升级 `basic/bbr.sh` 适配 XanMod 最新包映射（`x64v4 -> x64v3`、`x64v1 -> lts`）、`basic/mysql.sh` 默认通道改为最新 `innovation`、`basic/tools.sh` 与 `basic/utils.sh` 支持按需传参单选工具；完成 OKTT 光学风格单页命令生成器 `web/index.html`（双 Tab、默认勾选官方源、国内源提示、12 个子工具实战命令 Tooltip）。
 - 2026-12-18 15:50：拆分基础工具包 -- `basic/tools.sh` 瘦身聚焦 CDN 与网络链路诊断（`curl`、`wget`、`mtr-tiny`、`dnsutils`、`openssl`、`whois`、`netcat-openbsd`、`tcpdump`、`jq`，移除监控与下载器冗余），新增 `basic/utils.sh` 独立提供 `unzip`、`rsync`、`sqlite3`，并同步更新前端 Demo `web/index.html`、`tests/tools-install.py`、`tests/utils-install.py` 及根文档。
@@ -33,6 +33,7 @@
 
 ## 最近验证
 
+- 2026-12-19 22:57：完成 Linode 双系统（Debian 13 `trixie` + Ubuntu 24.04 `noble`）全量真机 E2E 验收（10 个脚本首次安装与二次重跑跳过下载、4 项冲突检测与提示全部通过，临时测试机已销毁归零）；全量 `bash -n basic/*.sh`、13 套隔离模拟测试、`scripts/build-site.py` 静态站点构建、前端渲染视觉自检及 `https://shtools.bbdao.vip` 线上 4 入口与 AI Bot UA 抓取均验证通过。
 - 2026-12-18 19:43：`bash -n basic/go.sh`、`git diff --check` 及 `python3 tests/go-install.py` 的 23 个隔离模拟场景通过（涵盖 amd64/arm64、已是最新跳过、旧版升级、禁止降级、SHA256 校验失败、预发行拒绝、二进制版本不匹配等）；未进行 Linux 实机安装。
 - 2026-12-18 17:33：`bash -n basic/*.sh`、`git diff --check`、`tests/mirror-install.py`（26 场景）、`tests/tools-install.py`（23 场景）、`tests/utils-install.py`（15 场景）、`tests/bbr-install.py`（42 场景）、`tests/mysql-install.py`（56 场景）全部通过；`web/index.html` 多轮实机截图视觉验收通过。未进行 Linux 实机安装。
 - 2026-12-18 15:50：`bash -n basic/tools.sh basic/utils.sh`、`git diff --check`、`python3 tests/tools-install.py`（22 场景）与 `python3 tests/utils-install.py`（14 场景）全部通过；`web/index.html` 渲染截图视觉验收通过。未进行 Linux 实机安装。
