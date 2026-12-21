@@ -15,6 +15,7 @@ import os, sys
 from pathlib import Path
 name = Path(sys.argv[0]).name
 args = sys.argv[1:]
+assert not any(a.endswith('parts=-') for a in args), args
 root = Path(os.environ['PG_TEST_ROOT'])
 major = os.environ['PG_TEST_MAJOR']
 scenario = os.environ['PG_TEST_SCENARIO']
@@ -59,6 +60,7 @@ elif name in ('curl', 'wget'):
 elif name == 'apt-get':
     if scenario == 'source-failed' and any('sourceparts=' in a for a in args): sys.exit(100)
     if 'download' in args:
+        assert Path.cwd().name == 'debs', Path.cwd()
         assert 'Dir::Etc::sourcelist=/dev/null' in args
         parts = [a.split('=', 1)[1] for a in args if a.startswith('Dir::Etc::sourceparts=')]
         assert len(parts) == 1 and (Path(parts[0]) / 'pgdg.sources').is_file()
@@ -105,6 +107,7 @@ def prepare(root, major, scenario):
 
 
 def adapt(source, root):
+    source = source.replace('-o _apt -g root ', '')
     adapted = source.replace('/etc/', str(root / 'etc') + '/')
     adapted = adapted.replace('/usr/share/postgresql-common/', str(root / 'share') + '/')
     adapted = adapted.replace('/run/systemd/system', str(root / 'run/systemd/system'))
@@ -140,6 +143,7 @@ def run_with_pty(cmd, env, user_input):
 
 
 main_source = (ROOT / 'basic/pg.sh').read_text()
+assert 'install -d -m 0755 -o _apt -g root "$scratch/debs"' in main_source
 wrappers = {v: (ROOT / f'basic/PG{v}.sh').read_text() for v in (17, 18)}
 assert wrappers[17].replace(' 17\n', ' 18\n') == wrappers[18]
 

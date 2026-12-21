@@ -133,12 +133,15 @@ chmod 0644 "$scratch/mongodb.gpg"
 
 printf '02 核验官方签名索引并选取 MongoDB %s 稳定包。\n' "$MONGO_MAJOR"
 chmod 0755 "$scratch"
-install -d -m 0755 "$scratch/lists"
+# 空目录替代 sourceparts/preferencesparts=-：APT 会把 - 当作 /etc/apt/- 读取并告警。
+install -d -m 0755 "$scratch/lists" "$scratch/empty"
+# 下载目录归 _apt 所有，apt-get download 才能在沙箱用户下写入，避免 unsandboxed 告警。
+install -d -m 0755 -o _apt -g root "$scratch/debs"
 printf 'deb [arch=%s signed-by=%s] https://repo.mongodb.org/apt/%s %s/mongodb-org/%s %s\n' \
     "$arch" "$scratch/mongodb.gpg" "$repo_distro" "$codename" "$MONGO_MAJOR" "$repo_component" > "$scratch/mongodb-probe.list"
-official_options=(-o "Dir::Etc::sourcelist=$scratch/mongodb-probe.list" -o Dir::Etc::sourceparts=-
+official_options=(-o "Dir::Etc::sourcelist=$scratch/mongodb-probe.list" -o "Dir::Etc::sourceparts=$scratch/empty"
     -o "Dir::State::lists=$scratch/lists" -o Dir::State::status=/dev/null
-    -o Dir::Etc::preferences=/dev/null -o Dir::Etc::preferencesparts=-)
+    -o Dir::Etc::preferences=/dev/null -o "Dir::Etc::preferencesparts=$scratch/empty")
 apt-get "${apt_options[@]}" "${official_options[@]}" -o APT::Update::Error-Mode=any update
 
 major_num=${MONGO_MAJOR%%.*}
@@ -183,10 +186,10 @@ if [[ $all_up_to_date -eq 1 ]]; then
     printf '03 已是官方最新稳定版 %s，跳过下载与安装。\n' "$expected_version"
 else
     (
-        cd "$scratch"
+        cd "$scratch/debs"
         apt-get "${apt_options[@]}" "${official_options[@]}" download "${specs[@]}"
     )
-    archives=("$scratch"/*.deb)
+    archives=("$scratch/debs"/*.deb)
     [[ ${#archives[@]} -eq ${#packages[@]} && -f ${archives[0]} && -f ${archives[1]} ]] \
         || fail '未取得全部官方安装包。'
 

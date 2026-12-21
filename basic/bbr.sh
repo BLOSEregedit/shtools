@@ -144,12 +144,15 @@ chmod 0644 "$scratch/xanmod.gpg"
 
 printf '02 从隔离官方索引核验 %s 候选包并下载。\n' "$package"
 chmod 0755 "$scratch"
-install -d -m 0755 "$scratch/lists"
+# 空目录替代 sourceparts/preferencesparts=-：APT 会把 - 当作 /etc/apt/- 读取并告警。
+install -d -m 0755 "$scratch/lists" "$scratch/empty"
+# 下载目录归 _apt 所有，apt-get download 才能在沙箱用户下写入，避免 unsandboxed 告警。
+install -d -m 0755 -o _apt -g root "$scratch/debs"
 printf 'deb [arch=amd64 signed-by=%s] https://deb.xanmod.org %s main\n' \
     "$scratch/xanmod.gpg" "$codename" > "$scratch/xanmod-probe.list"
-official_options=(-o "Dir::Etc::sourcelist=$scratch/xanmod-probe.list" -o Dir::Etc::sourceparts=-
+official_options=(-o "Dir::Etc::sourcelist=$scratch/xanmod-probe.list" -o "Dir::Etc::sourceparts=$scratch/empty"
     -o "Dir::State::lists=$scratch/lists" -o Dir::State::status=/dev/null
-    -o Dir::Etc::preferences=/dev/null -o Dir::Etc::preferencesparts=-)
+    -o Dir::Etc::preferences=/dev/null -o "Dir::Etc::preferencesparts=$scratch/empty")
 apt-get "${apt_options[@]}" "${official_options[@]}" -o APT::Update::Error-Mode=any update
 if ! policy=$(apt-cache "${official_options[@]}" policy "$package"); then
     fail "读取官方源候选版本失败：$package"
@@ -174,10 +177,10 @@ if [[ $installed == "$candidate" ]]; then
     printf '03 已是官方最新稳定版 %s，跳过下载与安装。\n' "$candidate"
 else
     (
-        cd "$scratch"
+        cd "$scratch/debs"
         apt-get "${apt_options[@]}" "${official_options[@]}" download "$package=$candidate"
     )
-    archives=("$scratch"/*.deb)
+    archives=("$scratch/debs"/*.deb)
     [[ ${#archives[@]} -eq 1 && -f ${archives[0]} ]] || fail "未取得官方安装包：$package"
 
     printf '03 写入官方源并安装 %s。\n' "$package"

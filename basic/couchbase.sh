@@ -135,12 +135,15 @@ chmod 0644 "$scratch/couchbase.gpg"
 
 printf '02 核验官方签名索引并选取 Couchbase 社区版 %s 最新稳定包。\n' "$COUCHBASE_MAJOR"
 chmod 0755 "$scratch"
-install -d -m 0755 "$scratch/lists"
+# 空目录替代 sourceparts/preferencesparts=-：APT 会把 - 当作 /etc/apt/- 读取并告警。
+install -d -m 0755 "$scratch/lists" "$scratch/empty"
+# 下载目录归 _apt 所有，apt-get download 才能在沙箱用户下写入，避免 unsandboxed 告警。
+install -d -m 0755 -o _apt -g root "$scratch/debs"
 printf 'deb [arch=%s signed-by=%s] https://packages.couchbase.com/repos/debian linux main\n' \
     "$arch" "$scratch/couchbase.gpg" > "$scratch/couchbase-probe.list"
-official_options=(-o "Dir::Etc::sourcelist=$scratch/couchbase-probe.list" -o Dir::Etc::sourceparts=-
+official_options=(-o "Dir::Etc::sourcelist=$scratch/couchbase-probe.list" -o "Dir::Etc::sourceparts=$scratch/empty"
     -o "Dir::State::lists=$scratch/lists" -o Dir::State::status=/dev/null
-    -o Dir::Etc::preferences=/dev/null -o Dir::Etc::preferencesparts=-)
+    -o Dir::Etc::preferences=/dev/null -o "Dir::Etc::preferencesparts=$scratch/empty")
 apt-get "${apt_options[@]}" "${official_options[@]}" -o APT::Update::Error-Mode=any update
 
 package=couchbase-server-community
@@ -185,10 +188,10 @@ if [[ $installed == "$candidate" ]]; then
     printf '03 已是官方最新稳定版 %s，跳过下载与安装。\n' "$candidate"
 else
     (
-        cd "$scratch"
+        cd "$scratch/debs"
         apt-get "${apt_options[@]}" "${official_options[@]}" download "$package=$candidate"
     )
-    archives=("$scratch"/*.deb)
+    archives=("$scratch/debs"/*.deb)
     [[ ${#archives[@]} -eq 1 && -f ${archives[0]} ]] || fail '未取得官方安装包。'
 
     printf '03 写入官方源并安装 Couchbase 社区版 %s（已有同大版本服务可能重启）。\n' "$candidate"

@@ -21,6 +21,7 @@ from pathlib import Path
 
 name = Path(sys.argv[0]).name
 args = sys.argv[1:]
+assert not any(a.endswith('parts=-') for a in args), args
 root = Path(os.environ['BBR_TEST_ROOT'])
 scenario = os.environ['BBR_TEST_SCENARIO']
 candidate = '6.12.10-x64v3-xanmod1-0~20250115.g123456'
@@ -71,7 +72,7 @@ elif name == 'gpg':
     out = Path(args[args.index('-o') + 1])
     out.write_bytes(b'mock-xanmod-keyring')
 elif name == 'apt-cache':
-    assert 'Dir::Etc::sourceparts=-' in args
+    assert any(a.startswith('Dir::Etc::sourceparts=') and a.endswith('/empty') for a in args)
     assert 'Dir::State::status=/dev/null' in args
     assert 'Dir::Etc::preferences=/dev/null' in args
     if scenario == 'cache-failed':
@@ -86,13 +87,14 @@ elif name == 'apt-cache':
     print('  Installed: (none)')
     print(f'  Candidate: {cand}')
 elif name == 'apt-get':
-    isolated = any('sourceparts=-' in a for a in args)
+    isolated = any(a.startswith('Dir::Etc::sourceparts=') and a.endswith('/empty') for a in args)
     if 'update' in args:
         if scenario == 'update-failed' and not isolated:
             sys.exit(100)
         if scenario == 'source-failed' and isolated:
             sys.exit(100)
     elif 'download' in args:
+        assert Path.cwd().name == 'debs', Path.cwd()
         assert isolated
         if scenario == 'download-failed':
             sys.exit(100)
@@ -183,6 +185,7 @@ def prepare(root, scenario):
 
 
 def adapt(text, root, scenario):
+    text = text.replace('-o _apt -g root ', '')
     text = text.replace('/etc/', str(root / 'etc') + '/')
     text = text.replace('/usr/share/keyrings', str(root / 'keyrings'))
     text = text.replace('/run/systemd/system', str(root / 'run/systemd/system'))
@@ -194,6 +197,7 @@ def adapt(text, root, scenario):
 def main():
     SCRATCH.mkdir(parents=True, exist_ok=True)
     source = (ROOT / 'basic/bbr.sh').read_text()
+    assert 'install -d -m 0755 -o _apt -g root "$scratch/debs"' in source
     wrapper = (ROOT / 'basic/BBRv3.sh').read_text()
 
     scenarios = [

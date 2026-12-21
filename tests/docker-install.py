@@ -13,6 +13,7 @@ MOCK = r'''#!/usr/bin/env python3
 import json, os, sys
 from pathlib import Path
 name, args = Path(sys.argv[0]).name, sys.argv[1:]
+assert not any(a.endswith('parts=-') for a in args), args
 root = Path(os.environ['DOCKER_TEST_ROOT'])
 scenario = os.environ['DOCKER_TEST_SCENARIO']
 with (root / 'calls').open('a') as f:
@@ -36,7 +37,7 @@ elif name == 'dpkg-query':
         print(f'installed {ver}' if has_status else ver)
     else: sys.exit(1)
 elif name == 'apt-cache':
-    assert 'Dir::Etc::sourceparts=-' in args
+    assert any(a.startswith('Dir::Etc::sourceparts=') and a.endswith('/empty') for a in args)
     assert 'Dir::State::status=/dev/null' in args
     assert 'Dir::Etc::preferences=/dev/null' in args
     if scenario == 'cache-failed': sys.exit(100)
@@ -61,9 +62,10 @@ elif name == 'gpg':
 elif name == 'apt-get':
     if 'update' in args:
         if scenario == 'update-failed': sys.exit(100)
-        if scenario == 'source-failed' and 'Dir::Etc::sourceparts=-' in args: sys.exit(100)
+        if scenario == 'source-failed' and any(a.startswith('Dir::Etc::sourceparts=') and a.endswith('/empty') for a in args): sys.exit(100)
     if 'download' in args:
-        assert 'Dir::Etc::sourceparts=-' in args
+        assert Path.cwd().name == 'debs', Path.cwd()
+        assert any(a.startswith('Dir::Etc::sourceparts=') and a.endswith('/empty') for a in args)
         if scenario == 'download-failed': sys.exit(100)
         for spec in args[args.index('download') + 1:]:
             package, version = spec.split('=', 1)
@@ -90,6 +92,7 @@ else: raise RuntimeError(name)
 '''
 
 source = (ROOT / 'basic/docker.sh').read_text()
+assert 'install -d -m 0755 -o _apt -g root "$scratch/debs"' in source
 wrapper = (ROOT / 'basic/docker-compose.sh').read_text()
 scenarios = ['debian', 'ubuntu24', 'ubuntu26', 'ubuntu-codename', 'arm64', 'repeat',
              'large', 'next-major', 'old-debian', 'old-ubuntu', 'other-os', 'bad-codename',
@@ -144,6 +147,7 @@ def prepare(root, scenario):
 
 
 def adapt(text, root, scenario):
+    text = text.replace('-o _apt -g root ', '')
     text = text.replace('/etc/', str(root / 'etc') + '/')
     text = text.replace('/run/systemd/system', str(root / 'run/systemd/system'))
     text = text.replace('/usr/bin/docker', str(root / 'bin/docker'))

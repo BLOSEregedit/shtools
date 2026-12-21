@@ -67,9 +67,12 @@ install -m 0644 "$scratch/caddy.list" "$source_file"
 
 # 使用仅含官方稳定源的临时索引，防止系统源或 testing 源抢占候选版本。
 chmod 0755 "$scratch"
-install -d -m 0755 "$scratch/lists"
+# 空目录替代 sourceparts=-：APT 会把 - 当作 /etc/apt/- 读取并告警。
+install -d -m 0755 "$scratch/lists" "$scratch/empty"
+# 下载目录归 _apt 所有，apt-get download 才能在沙箱用户下写入，避免 unsandboxed 告警。
+install -d -m 0755 -o _apt -g root "$scratch/debs"
 official_options=(-o Dir::Etc::sourcelist=/etc/apt/sources.list.d/caddy-stable.list
-    -o Dir::Etc::sourceparts=- -o "Dir::State::lists=$scratch/lists")
+    -o "Dir::Etc::sourceparts=$scratch/empty" -o "Dir::State::lists=$scratch/lists")
 apt-get "${apt_options[@]}" "${official_options[@]}" -o APT::Update::Error-Mode=any update
 # 完整读取 APT 输出，避免 awk 提前退出触发 SIGPIPE，并保留真实查询失败。
 if ! policy=$(apt-cache "${official_options[@]}" policy caddy); then
@@ -93,10 +96,10 @@ else
     printf '03 安装官方稳定版本：%s\n' "$candidate"
     # 先从隔离的官方索引下载指定版本，再由系统 APT 处理依赖。
     (
-        cd "$scratch"
+        cd "$scratch/debs"
         apt-get "${apt_options[@]}" "${official_options[@]}" download "caddy=$candidate"
     )
-    packages=("$scratch"/caddy_*.deb)
+    packages=("$scratch/debs"/caddy_*.deb)
     [[ ${#packages[@]} -eq 1 && -f ${packages[0]} ]] || fail '未取得唯一的 Caddy 安装包。'
     apt-get "${apt_options[@]}" --no-remove -y install "${packages[0]}"
 fi

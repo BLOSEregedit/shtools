@@ -15,6 +15,7 @@ from pathlib import Path
 
 name = Path(sys.argv[0]).name
 args = sys.argv[1:]
+assert not any(a.endswith('parts=-') for a in args), args
 root = Path(os.environ['REDIS_TEST_ROOT'])
 scenario = os.environ['REDIS_TEST_SCENARIO']
 version = '6:8.0.2-1rl1~trixie1'
@@ -76,13 +77,14 @@ elif name == 'apt-cache':
         for i in range(10000):
             print('  additional repository metadata line')
 elif name == 'apt-get':
-    isolated = any('sourceparts=-' in a for a in args)
+    isolated = any(a.startswith('Dir::Etc::sourceparts=') and a.endswith('/empty') for a in args)
     if 'update' in args:
         if scenario == 'update-failed' and not isolated:
             sys.exit(100)
         if scenario == 'source-failed' and isolated:
             sys.exit(100)
     elif 'download' in args:
+        assert Path.cwd().name == 'debs', Path.cwd()
         assert isolated
         if scenario == 'download-failed':
             sys.exit(100)
@@ -152,6 +154,7 @@ def prepare(root, scenario):
 
 
 def adapt(text, root, scenario):
+    text = text.replace('-o _apt -g root ', '')
     text = text.replace('/etc/', str(root / 'etc') + '/')
     text = text.replace('/usr/share/keyrings', str(root / 'keyrings'))
     text = text.replace('/run/systemd/system', str(root / 'run/systemd/system'))
@@ -162,6 +165,7 @@ def adapt(text, root, scenario):
 
 
 source = (ROOT / 'basic/redis.sh').read_text()
+assert 'install -d -m 0755 -o _apt -g root "$scratch/debs"' in source
 scenarios = [
     'debian', 'ubuntu24', 'ubuntu26', 'ubuntu-codename', 'arm64', 'repeat', 'large',
     'old-debian', 'old-ubuntu', 'other-os', 'bad-codename', 'no-linux', 'non-root',

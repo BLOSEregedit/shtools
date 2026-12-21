@@ -32,7 +32,8 @@ def build_tarball(path, reported_ver):
     bin_d = stage / 'go' / 'bin'
     bin_d.mkdir(parents=True, exist_ok=True)
     go_bin = bin_d / 'go'
-    go_bin.write_text(f'#!/usr/bin/env bash\necho "go version {reported_ver} linux/{arch}"\n')
+    go_bin.write_text('#!/usr/bin/env bash\necho "${XDG_CONFIG_HOME:-unset}" >> "$GO_TEST_ROOT/go-env"\n'
+                      f'echo "go version {reported_ver} linux/{arch}"\n')
     go_bin.chmod(0o755)
     gofmt_bin = bin_d / 'gofmt'
     gofmt_bin.write_text('#!/usr/bin/env bash\nexit 0\n')
@@ -81,6 +82,8 @@ elif name == 'curl':
     else:
         if scenario == 'download-failed':
             sys.exit(22)
+        if scenario == 'ipv4-failed' and '-4' in args:
+            sys.exit(7)
         out.write_bytes((root / 'expected.tar.gz').read_bytes())
 elif name == 'sha256sum':
     line = sys.stdin.read().strip()
@@ -127,7 +130,8 @@ def prepare(root, scenario):
         go_bin_dir = root / 'usr/local/go/bin'
         go_bin_dir.mkdir(parents=True)
         go_bin = go_bin_dir / 'go'
-        go_bin.write_text(f'#!/usr/bin/env bash\necho "go version {existing_ver} linux/amd64"\n')
+        go_bin.write_text('#!/usr/bin/env bash\necho "${XDG_CONFIG_HOME:-unset}" >> "$GO_TEST_ROOT/go-env"\n'
+                          f'echo "go version {existing_ver} linux/amd64"\n')
         go_bin.chmod(0o755)
         gofmt = go_bin_dir / 'gofmt'
         gofmt.write_text('#!/usr/bin/env bash\nexit 0\n')
@@ -154,11 +158,12 @@ def main():
     source = (ROOT / 'basic/go.sh').read_text()
     scenarios = [
         'debian', 'ubuntu24', 'ubuntu26', 'arm64', 'already-latest', 'upgrade-from-old', 'apt-golang-warn', 'help',
+        'ipv4-failed',
         'old-debian', 'old-ubuntu', 'other-os', 'no-linux', 'non-root', 'argument', 'bad-arch',
         'update-failed', 'deps-failed', 'api-failed', 'only-prerelease', 'missing-arch',
         'downgrade', 'download-failed', 'bad-sha', 'wrong-binary-version',
     ]
-    successes = set(scenarios[:8])
+    successes = set(scenarios[:9])
 
     try:
         for scenario in scenarios:
@@ -179,6 +184,20 @@ def main():
                 assert (result.returncode == 0) == (scenario in successes), (scenario, result.stdout, result.stderr)
                 calls = [json.loads(line) for line in (root / 'calls').read_text().splitlines()] if (root / 'calls').exists() else []
                 assert not any('upgrade' in c for c in calls), calls
+                downloads = [c for c in calls if c[0] == 'curl' and any(a.endswith('.tar.gz') for a in c)]
+                if scenario == 'ipv4-failed':
+                    assert len(downloads) == 2 and '-4' in downloads[0] and '-4' not in downloads[1], downloads
+                    assert 'IPv4 下载失败，改用默认线路重试' in result.stderr
+                elif scenario == 'download-failed':
+                    assert len(downloads) == 2 and '-4' in downloads[0] and '-4' not in downloads[1], downloads
+                    assert 'IPv4 与默认线路均未成功' in result.stderr
+                elif scenario in successes and scenario not in ('help', 'already-latest'):
+                    assert len(downloads) == 1 and '-4' in downloads[0], downloads
+                    assert '重试' not in result.stderr
+                go_env = (root / 'go-env').read_text().splitlines() if (root / 'go-env').exists() else []
+                if scenario in successes and scenario != 'help':
+                    assert go_env, scenario
+                assert all(e.startswith(str(root / 'scratch.')) and e.endswith('/config') for e in go_env), go_env
                 if scenario == 'already-latest':
                     assert '跳过下载与安装' in result.stdout
                     assert not any(c[0] == 'sha256sum' for c in calls)

@@ -54,6 +54,8 @@ fi
 
 scratch=$(mktemp -d)
 trap 'rm -rf -- "$scratch"' EXIT
+# go 命令会写遥测计数到 $XDG_CONFIG_HOME/go/telemetry，指向临时目录以免在 HOME 留下文件。
+export XDG_CONFIG_HOME="$scratch/config"
 
 export DEBIAN_FRONTEND=noninteractive
 apt_options=(-o DPkg::Lock::Timeout=300 -o Acquire::Retries=3
@@ -102,8 +104,17 @@ if [[ -n $installed ]]; then
 fi
 
 printf '03 下载并校验 %s。\n' "$filename"
-curl --proto '=https' --proto-redir '=https' -fsSL --retry 3 --connect-timeout 20 --max-time 600 \
-    "https://go.dev/dl/${filename}" -o "$scratch/$filename"
+download_go() {
+    curl --proto '=https' --proto-redir '=https' -fsSL --retry 3 --connect-timeout 20 --max-time 600 \
+        "$@" "https://go.dev/dl/${filename}" -o "$scratch/$filename"
+}
+# 部分网段的 dl.google.com IPv6 地址对 /go/ 返回 404（--retry 不重试 404），
+# 因此优先走 IPv4；IPv4 失败（如纯 IPv6 机器）再用默认线路重试一次。
+if ! download_go -4; then
+    printf '  IPv4 下载失败，改用默认线路重试。\n' >&2
+    rm -f -- "$scratch/$filename"
+    download_go || fail "下载 $filename 失败（IPv4 与默认线路均未成功）。"
+fi
 printf '%s  %s\n' "$expected_sha" "$scratch/$filename" | sha256sum -c -
 
 printf '04 解压安装至 %s 并更新 %s 入口。\n' "$go_root" "$bin_dir"

@@ -148,10 +148,13 @@ install -m 0644 "$scratch/mysql.list" "$source_file"
 
 printf '02 核验官方签名索引并选取 MySQL %s 最新稳定包。\n' "$channel_label"
 chmod 0755 "$scratch"
-install -d -m 0755 "$scratch/lists"
-official_options=(-o "Dir::Etc::sourcelist=$source_file" -o Dir::Etc::sourceparts=-
+# 空目录替代 sourceparts/preferencesparts=-：APT 会把 - 当作 /etc/apt/- 读取并告警。
+install -d -m 0755 "$scratch/lists" "$scratch/empty"
+# 下载目录归 _apt 所有，apt-get download 才能在沙箱用户下写入，避免 unsandboxed 告警。
+install -d -m 0755 -o _apt -g root "$scratch/debs"
+official_options=(-o "Dir::Etc::sourcelist=$source_file" -o "Dir::Etc::sourceparts=$scratch/empty"
     -o "Dir::State::lists=$scratch/lists" -o Dir::State::status=/dev/null
-    -o Dir::Etc::preferences=/dev/null -o Dir::Etc::preferencesparts=-)
+    -o Dir::Etc::preferences=/dev/null -o "Dir::Etc::preferencesparts=$scratch/empty")
 apt-get "${apt_options[@]}" "${official_options[@]}" -o APT::Update::Error-Mode=any update
 
 packages=(mysql-community-server mysql-community-client)
@@ -197,10 +200,10 @@ if [[ $all_up_to_date -eq 1 ]]; then
     printf '03 已是官方最新稳定版 %s，跳过下载与安装。\n' "$expected_version"
 else
     (
-        cd "$scratch"
+        cd "$scratch/debs"
         apt-get "${apt_options[@]}" "${official_options[@]}" download "${specs[@]}"
     )
-    archives=("$scratch"/*.deb)
+    archives=("$scratch/debs"/*.deb)
     [[ ${#archives[@]} -eq ${#packages[@]} && -f ${archives[0]} && -f ${archives[1]} ]] || fail '未取得全部官方安装包。'
 
     printf '03 无交互安装 MySQL %s（已有同通道服务可能重启）。\n' "$expected_version"

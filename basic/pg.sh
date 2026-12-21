@@ -142,6 +142,8 @@ install -m 0644 "$scratch/pgdg.sources" "$source_file"
 printf '02 核验官方签名索引并选取 PostgreSQL %s 稳定包。\n' "$PG_MAJOR"
 chmod 0755 "$scratch"
 install -d -m 0755 "$scratch/lists" "$scratch/sources.list.d"
+# 下载目录归 _apt 所有，apt-get download 才能在沙箱用户下写入，避免 unsandboxed 告警。
+install -d -m 0755 -o _apt -g root "$scratch/debs"
 install -m 0644 "$source_file" "$scratch/sources.list.d/pgdg.sources"
 # 排除本机已安装版本和其他软件源，确保候选来自官方仓库（DEB822 .sources 通过 sourceparts 目录加载）。
 official_options=(-o Dir::Etc::sourcelist=/dev/null -o "Dir::Etc::sourceparts=$scratch/sources.list.d"
@@ -180,11 +182,11 @@ if [[ $installed_server == "$server_version" && $installed_client == "$client_ve
     printf '03 已是官方最新稳定版 %s，跳过下载与安装。\n' "$server_version"
 else
     (
-        cd "$scratch"
+        cd "$scratch/debs"
         apt-get "${apt_options[@]}" "${official_options[@]}" download \
             "$server_package=$server_version" "$client_package=$client_version"
     )
-    packages=("$scratch"/*.deb)
+    packages=("$scratch/debs"/*.deb)
     [[ ${#packages[@]} -eq 2 && -f ${packages[0]} && -f ${packages[1]} ]] || fail '未取得两个官方安装包。'
 
     printf '03 安装 PostgreSQL %s（已有同版本集群可能重启）。\n' "$server_version"

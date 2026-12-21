@@ -16,6 +16,7 @@ from pathlib import Path
 
 name = Path(sys.argv[0]).name
 args = sys.argv[1:]
+assert not any(a.endswith('parts=-') for a in args), args
 root = Path(os.environ['CADDY_TEST_ROOT'])
 scenario = os.environ['CADDY_TEST_SCENARIO']
 candidate = '2.11.4'
@@ -62,11 +63,12 @@ elif name == 'apt-cache':
     print('  Installed: (none)')
     print(f'  Candidate: {cand}')
 elif name == 'apt-get':
-    isolated = any('sourceparts=-' in a for a in args)
+    isolated = any(a.startswith('Dir::Etc::sourceparts=') and a.endswith('/empty') for a in args)
     if 'update' in args:
         if scenario == 'source-failed' and isolated:
             sys.exit(100)
     elif 'download' in args:
+        assert Path.cwd().name == 'debs', Path.cwd()
         assert isolated
         if scenario == 'download-failed':
             sys.exit(100)
@@ -125,6 +127,7 @@ def prepare(root, scenario):
 
 
 def adapt(text, root, scenario):
+    text = text.replace('-o _apt -g root ', '')
     text = text.replace('/etc/', str(root / 'etc') + '/')
     text = text.replace('/usr/share/keyrings', str(root / 'keyrings'))
     text = text.replace('/run/systemd/system', str(root / 'run/systemd/system'))
@@ -137,6 +140,7 @@ def adapt(text, root, scenario):
 def main():
     SCRATCH.mkdir(parents=True, exist_ok=True)
     source = (ROOT / 'basic/caddy.sh').read_text()
+    assert 'install -d -m 0755 -o _apt -g root "$scratch/debs"' in source
     scenarios = [
         'debian', 'ubuntu24', 'repeat',
         'no-linux', 'old-debian', 'non-root', 'no-systemd', 'argument',

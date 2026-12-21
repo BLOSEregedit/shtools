@@ -18,6 +18,7 @@ from pathlib import Path
 
 name = Path(sys.argv[0]).name
 args = sys.argv[1:]
+assert not any(a.endswith('parts=-') for a in args), args
 root = Path(os.environ['CB_TEST_ROOT'])
 scenario = os.environ['CB_TEST_SCENARIO']
 major = os.environ['CB_TEST_MAJOR']
@@ -114,13 +115,14 @@ elif name == 'apt-cache':
         for i in range(5000):
             print(f' {pkg} | 6.5.{i}-1000-1 | https://packages.couchbase.com/releases/couchbase-server/community/deb trixie/main amd64 Packages')
 elif name == 'apt-get':
-    isolated = any('sourceparts=-' in a for a in args)
+    isolated = any(a.startswith('Dir::Etc::sourceparts=') and a.endswith('/empty') for a in args)
     if 'update' in args:
         if scenario == 'update-failed' and not isolated:
             sys.exit(100)
         if scenario == 'source-failed' and isolated:
             sys.exit(100)
     elif 'download' in args:
+        assert Path.cwd().name == 'debs', Path.cwd()
         assert isolated
         if scenario == 'download-failed':
             sys.exit(100)
@@ -181,6 +183,7 @@ def prepare(root, scenario, major='8.0'):
 
 
 def adapt(text, root, scenario):
+    text = text.replace('-o _apt -g root ', '')
     text = text.replace('/etc/', str(root / 'etc') + '/')
     text = text.replace('/usr/share/keyrings', str(root / 'keyrings'))
     text = text.replace('/run/systemd/system', str(root / 'run/systemd/system'))
@@ -216,6 +219,7 @@ def run_with_pty(cmd, env, user_input):
 
 
 source = (ROOT / 'basic/couchbase.sh').read_text()
+assert 'install -d -m 0755 -o _apt -g root "$scratch/debs"' in source
 scenarios = [
     'debian', 'ubuntu24', 'ubuntu26', 'ubuntu-codename', 'arm64', 'repeat', 'large',
     'old-debian', 'old-ubuntu', 'other-os', 'bad-codename', 'no-linux', 'non-root',
