@@ -54,8 +54,11 @@ fi
 
 scratch=$(mktemp -d)
 trap 'rm -rf -- "$scratch"' EXIT
-# go 命令会写遥测计数到 $XDG_CONFIG_HOME/go/telemetry，指向临时目录以免在 HOME 留下文件。
+# go 命令默认写遥测计数并派生异步子进程（退出后仍可能写回已删目录）；
+# 在临时配置目录预置 mode=off（等同 go telemetry off），不在 HOME 或 /tmp 留下文件。
 export XDG_CONFIG_HOME="$scratch/config"
+install -d -m 0755 "$XDG_CONFIG_HOME/go/telemetry"
+printf 'off' > "$XDG_CONFIG_HOME/go/telemetry/mode"
 
 export DEBIAN_FRONTEND=noninteractive
 apt_options=(-o DPkg::Lock::Timeout=300 -o Acquire::Retries=3

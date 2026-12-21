@@ -32,7 +32,7 @@ def build_tarball(path, reported_ver):
     bin_d = stage / 'go' / 'bin'
     bin_d.mkdir(parents=True, exist_ok=True)
     go_bin = bin_d / 'go'
-    go_bin.write_text('#!/usr/bin/env bash\necho "${XDG_CONFIG_HOME:-unset}" >> "$GO_TEST_ROOT/go-env"\n'
+    go_bin.write_text('#!/usr/bin/env bash\necho "${XDG_CONFIG_HOME:-unset} $(cat "$XDG_CONFIG_HOME/go/telemetry/mode" 2>/dev/null)" >> "$GO_TEST_ROOT/go-env"\n'
                       f'echo "go version {reported_ver} linux/{arch}"\n')
     go_bin.chmod(0o755)
     gofmt_bin = bin_d / 'gofmt'
@@ -130,7 +130,7 @@ def prepare(root, scenario):
         go_bin_dir = root / 'usr/local/go/bin'
         go_bin_dir.mkdir(parents=True)
         go_bin = go_bin_dir / 'go'
-        go_bin.write_text('#!/usr/bin/env bash\necho "${XDG_CONFIG_HOME:-unset}" >> "$GO_TEST_ROOT/go-env"\n'
+        go_bin.write_text('#!/usr/bin/env bash\necho "${XDG_CONFIG_HOME:-unset} $(cat "$XDG_CONFIG_HOME/go/telemetry/mode" 2>/dev/null)" >> "$GO_TEST_ROOT/go-env"\n'
                           f'echo "go version {existing_ver} linux/amd64"\n')
         go_bin.chmod(0o755)
         gofmt = go_bin_dir / 'gofmt'
@@ -197,7 +197,7 @@ def main():
                 go_env = (root / 'go-env').read_text().splitlines() if (root / 'go-env').exists() else []
                 if scenario in successes and scenario != 'help':
                     assert go_env, scenario
-                assert all(e.startswith(str(root / 'scratch.')) and e.endswith('/config') for e in go_env), go_env
+                assert all(e.startswith(str(root / 'scratch.')) and e.endswith('/config off') for e in go_env), go_env
                 if scenario == 'already-latest':
                     assert '跳过下载与安装' in result.stdout
                     assert not any(c[0] == 'sha256sum' for c in calls)
